@@ -145,6 +145,10 @@ namespace Affinity
 
         bool TryGetTelemetrySampleSequence(StatusDataBase status, out long sampleSequence);
 
+        string GetDebugTelemetry(StatusDataBase status);
+
+        bool TryGetDistanceCounterMeters(StatusDataBase status, out double meters);
+
         LapCounterDistanceFloorDecision GetLapCounterDistanceFloorDecision(AffinityDistanceSampleContext context);
 
         bool ShouldIgnoreTransientReset(AffinityDistanceSampleContext context);
@@ -215,6 +219,14 @@ namespace Affinity
         public virtual bool AcceptsInitialPositionSnap => false;
 
         public virtual bool UsesLapCounterDistanceFloor => false;
+
+        public virtual string GetDebugTelemetry(StatusDataBase status) => string.Empty;
+
+        public virtual bool TryGetDistanceCounterMeters(StatusDataBase status, out double meters)
+        {
+            meters = 0.0;
+            return false;
+        }
 
         public virtual bool TryGetTelemetrySampleSequence(StatusDataBase status, out long sampleSequence)
         {

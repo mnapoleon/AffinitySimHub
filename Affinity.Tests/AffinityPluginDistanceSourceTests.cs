@@ -16,6 +16,115 @@ namespace Affinity.Tests
     public class AffinityPluginDistanceSourceTests
     {
         [TestMethod]
+        public void DataUpdate_EvoCounterCountsFreeroamAcrossGarageResetAndSessionRestart()
+        {
+            var plugin = new AffinityPlugin();
+            var manager = CreatePluginManager();
+            Guid id = Guid.NewGuid();
+            UpdateEvo(plugin, manager, id, 0.0);
+            UpdateEvo(plugin, manager, id, 1.25);
+            Assert.AreEqual(1.25, plugin.SessionDistanceKm, 0.0001);
+            UpdateEvo(plugin, manager, id, 0.0);
+            UpdateEvo(plugin, manager, id, 0.5);
+            Assert.AreEqual(1.75, plugin.SessionDistanceKm, 0.0001);
+            Assert.AreEqual(1.75, plugin.CurrentContextDistanceKm, 0.0001);
+            Guid restarted = Guid.NewGuid();
+            UpdateEvo(plugin, manager, restarted, 0.5);
+            UpdateEvo(plugin, manager, restarted, 0.0);
+            UpdateEvo(plugin, manager, restarted, 0.3);
+            Assert.AreEqual(0.3, plugin.SessionDistanceKm, 0.0001);
+            Assert.AreEqual(2.05, plugin.CurrentContextDistanceKm, 0.0001);
+        }
+
+        [TestMethod]
+        public void DataUpdate_EvoCounterReanchorsAfterInvalidSampleAndIgnoresRepeatedSamples()
+        {
+            var plugin = new AffinityPlugin();
+            var manager = CreatePluginManager();
+            Guid id = Guid.NewGuid();
+            UpdateEvo(plugin, manager, id, 0.0);
+            UpdateEvo(plugin, manager, id, 0.1);
+            UpdateEvo(plugin, manager, id, 0.1);
+            UpdateEvo(plugin, manager, id, double.NaN);
+            UpdateEvo(plugin, manager, id, 3.0);
+            Assert.AreEqual(0.1, plugin.SessionDistanceKm, 0.0001);
+            UpdateEvo(plugin, manager, id, 3.1);
+            Assert.AreEqual(0.2, plugin.SessionDistanceKm, 0.0001);
+        }
+
+        [TestMethod]
+        public void DataUpdate_EvoCounterPersistsAccumulatedDistanceAcrossReset()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            AffinitySqliteRepository repository = null;
+            try
+            {
+                var plugin = new AffinityPlugin();
+                var manager = CreatePluginManager();
+                repository = new AffinitySqliteRepository(Path.Combine(dir, "distance.db"));
+                repository.Initialize();
+                SetPrivateField(plugin, "_sqliteRepository", repository);
+                Guid id = Guid.NewGuid();
+                UpdateEvo(plugin, manager, id, 0.0);
+                UpdateEvo(plugin, manager, id, 0.2);
+                UpdateEvo(plugin, manager, id, 0.0);
+                UpdateEvo(plugin, manager, id, 0.1);
+                UpdateEvo(plugin, manager, Guid.NewGuid(), 0.1);
+                var sessions = repository.GetPatternSessions(DateTime.UtcNow.AddMinutes(-5), DateTime.UtcNow.AddMinutes(5));
+                Assert.AreEqual(300.0, sessions.Sum(item => item.DistanceMeters), 0.01);
+            }
+            finally
+            {
+                repository?.Dispose();
+                if (Directory.Exists(dir)) Directory.Delete(dir, true);
+            }
+        }
+
+        [TestMethod]
+        public void ResolveSessionDistanceSource_EvoFallsBackWhenCounterMissingOrInvalid()
+        {
+            var plugin = new AffinityPlugin();
+            var profile = ResolveProfile("AssettoCorsaEVO");
+            var status = new RaceRoomStatusData { RawData = new EvoRawData { Graphics = new EvoGraphics { current_km = double.NaN } } };
+            var resolve = typeof(AffinityPlugin).GetMethod("ResolveSessionDistanceSource", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.AreEqual("Derived", resolve.Invoke(plugin, new object[] { profile, status }).ToString());
+            status.RawData = null;
+            Assert.AreEqual("Derived", resolve.Invoke(plugin, new object[] { profile, status }).ToString());
+        }
+
+        [TestMethod]
+        public void DataUpdate_EvoCounterCountsMovementEvenIfNextSampleIsStationary()
+        {
+            var plugin = new AffinityPlugin();
+            var manager = CreatePluginManager();
+            Guid id = Guid.NewGuid();
+            UpdateEvo(plugin, manager, id, 0.0);
+            var status = new RaceRoomStatusData { RawData = new EvoRawData { Graphics = new EvoGraphics { current_km = 0.3 } } };
+            SetProperty(status, "CarModel", "Alpine A110 S");
+            SetProperty(status, "TrackName", "Eifel-Freeroam");
+            SetProperty(status, "SpeedKmh", 0.0);
+            GameData data = CreateGameData(status, id);
+            SetMemberValue(data, "GameName", "AssettoCorsaEVO");
+            plugin.DataUpdate(manager, ref data);
+            Assert.AreEqual(0.3, plugin.CurrentContextDistanceKm, 0.0001);
+        }
+
+        private static void UpdateEvo(AffinityPlugin plugin, PluginManager manager, Guid id, double km)
+        {
+            var status = new RaceRoomStatusData { RawData = new EvoRawData { Graphics = new EvoGraphics { current_km = km } } };
+            SetProperty(status, "CarModel", "Alpine A110 S");
+            SetProperty(status, "TrackName", "Eifel-Freeroam");
+            SetProperty(status, "SpeedKmh", 50.0);
+            GameData data = CreateGameData(status, id);
+            SetMemberValue(data, "GameName", "AssettoCorsaEVO");
+            plugin.DataUpdate(manager, ref data);
+        }
+
+        private sealed class EvoRawData { public EvoGraphics Graphics; }
+        private sealed class EvoGraphics { public double current_km; }
+
+        [TestMethod]
         public void ResolveSessionDistanceSource_UsesDerivedDistanceForLmu()
         {
             AffinityPlugin plugin = new AffinityPlugin();
@@ -916,6 +1025,9 @@ namespace Affinity.Tests
 
         private sealed class ResolveOnceProfile : IAffinityGameProfile
         {
+            public string GetDebugTelemetry(StatusDataBase status) => string.Empty;
+            public bool TryGetDistanceCounterMeters(StatusDataBase status, out double meters) { meters = 0.0; return false; }
+
             public string SettingsKey => "test";
 
             public string DisplayName => "Test";

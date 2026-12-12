@@ -30,7 +30,8 @@ namespace Affinity
             Unknown = 0,
             Derived = 1,
             SessionOdoMeters = 2,
-            SessionOdoKilometers = 3
+            SessionOdoKilometers = 3,
+            ProfileCounter = 4
         }
 
         private const string SettingsFileName = "Affinity.settings.json";
@@ -127,6 +128,8 @@ namespace Affinity
         private readonly AffinitySpeedDistance _debugSpeedDistance = new AffinitySpeedDistance();
         private bool _lapCounterDistanceFloorDisabled;
         private double _sessionLapCounterDistanceBaselineMeters;
+        private double _profileCounterLastMeters = -1.0;
+        private double _profileCounterSessionMeters;
         private ImageSource _pictureIcon;
         private string _settingsPath = string.Empty;
         private string _databasePath = string.Empty;
@@ -772,6 +775,10 @@ namespace Affinity
                     _activeSessionStartedUtc = now;
                     _lapCounterDistanceFloorDisabled = false;
                     _sessionDistanceSource = ResolveSessionDistanceSource(profile, data.NewData);
+                    _profileCounterSessionMeters = 0.0;
+                    _profileCounterLastMeters = _sessionDistanceSource == SessionDistanceSource.ProfileCounter &&
+                        profile.TryGetDistanceCounterMeters(data.NewData, out double initialCounterMeters)
+                        ? initialCounterMeters : -1.0;
                     _sessionStartTrackPositionMeters = GetSessionStartTrackPositionMeters(profile, data.NewData);
                     _sessionStatefulAbsoluteMeters = 0.0;
                     double sessionTrackLengthMeters = data.NewData.TrackLength > 0.0
@@ -843,7 +850,11 @@ namespace Affinity
                         return;
                     }
 
-                    if (usesStatefulDerivedDistance)
+                    if (_sessionDistanceSource == SessionDistanceSource.ProfileCounter)
+                    {
+                        absoluteSessionMeters = UpdateProfileCounterDistance(profile, data.NewData);
+                    }
+                    else if (usesStatefulDerivedDistance)
                     {
                         absoluteSessionMeters = UpdateStatefulDerivedAbsoluteSessionDistanceMeters(profile, data.NewData, trackLengthMeters);
                     }
@@ -854,6 +865,10 @@ namespace Affinity
 
                     if (absoluteSessionMeters < 0.0)
                     {
+                        if (shouldDebugTelemetry && ShouldLogTelemetryHeartbeat())
+                        {
+                            LogTelemetryDebugSnapshot("distance-unavailable", data, profile, gameName, carModel, trackNameWithConfig, sessionId, data.NewData, -1.0, _lastObservedSessionMeters, completedLaps - _lastObservedCompletedLaps, false);
+                        }
                         return;
                     }
 
@@ -887,7 +902,8 @@ namespace Affinity
                         _lastObservedSessionMeters > 0.0 &&
                         sessionMeters + (trackLengthMeters * 0.75) < _lastObservedSessionMeters &&
                         sessionMeters + (trackLengthMeters * 1.25) > _lastObservedSessionMeters;
-                    bool looksLikeInitialPositionSnap = deltaMeters > 0.0 &&
+                    bool looksLikeInitialPositionSnap = _sessionDistanceSource != SessionDistanceSource.ProfileCounter &&
+                        deltaMeters > 0.0 &&
                         lapDelta == 0 &&
                         completedLaps == 0 &&
                         _lastObservedSessionMeters <= 25.0 &&
@@ -1783,6 +1799,10 @@ namespace Affinity
 
         private SessionDistanceSource ResolveSessionDistanceSource(IAffinityGameProfile profile, StatusDataBase status)
         {
+            if (profile != null && profile.TryGetDistanceCounterMeters(status, out _))
+            {
+                return SessionDistanceSource.ProfileCounter;
+            }
             AffinityDistanceMode distanceMode = profile?.DistanceMode ?? AffinityDistanceMode.Automatic;
             if (distanceMode == AffinityDistanceMode.StatefulDerived ||
                 distanceMode == AffinityDistanceMode.Derived)
@@ -1826,6 +1846,8 @@ namespace Affinity
             double trackLengthMeters = status.TrackLength > 0.0 ? status.TrackLength : status.ReportedTrackLength;
             switch (source)
             {
+                case SessionDistanceSource.ProfileCounter:
+                    return _profileCounterSessionMeters;
                 case SessionDistanceSource.Derived:
                     if (profile?.DistanceMode == AffinityDistanceMode.StatefulDerived)
                     {
@@ -1848,6 +1870,22 @@ namespace Affinity
         {
             return source == SessionDistanceSource.Derived &&
                 profile?.DistanceMode == AffinityDistanceMode.Derived;
+        }
+
+        private double UpdateProfileCounterDistance(IAffinityGameProfile profile, StatusDataBase status)
+        {
+            if (profile == null || !profile.TryGetDistanceCounterMeters(status, out double currentMeters))
+            {
+                _profileCounterLastMeters = -1.0;
+                return _profileCounterSessionMeters;
+            }
+
+            if (_profileCounterLastMeters >= 0.0 && currentMeters >= _profileCounterLastMeters)
+            {
+                _profileCounterSessionMeters += currentMeters - _profileCounterLastMeters;
+            }
+            _profileCounterLastMeters = currentMeters;
+            return _profileCounterSessionMeters;
         }
 
         private bool ShouldDebugTelemetry(IAffinityGameProfile profile)
@@ -1992,6 +2030,11 @@ namespace Affinity
                     freshnessAvailable,
                     _lapCounterDistanceFloorDisabled);
 
+                string profileDebugTelemetry = profile?.GetDebugTelemetry(status);
+                if (!string.IsNullOrEmpty(profileDebugTelemetry))
+                {
+                    line += " " + profileDebugTelemetry;
+                }
                 File.AppendAllText(debugLogPath, line + Environment.NewLine, Encoding.UTF8);
             }
             catch (Exception ex)
@@ -2198,6 +2241,8 @@ namespace Affinity
 
         private void ResetActiveSession(bool clearContext)
         {
+            _profileCounterLastMeters = -1.0;
+            _profileCounterSessionMeters = 0.0;
             _debugSpeedDistance.Reset();
             _lapCounterDistanceFloorDisabled = false;
             _sessionLapCounterDistanceBaselineMeters = 0.0;

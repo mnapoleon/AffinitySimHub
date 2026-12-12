@@ -225,6 +225,53 @@ namespace Affinity.Tests
             }
         }
 
+        [TestMethod]
+        public void LogTelemetryDebugSnapshot_IncludesEvoGraphicsAndSessionIndicators()
+        {
+            string tempDirectory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+            try
+            {
+                AffinityPlugin plugin = new AffinityPlugin();
+                plugin.Settings.EnableDebugLogging = true;
+                plugin.Settings.GameDebugLogging["assettocorsaevo"] = true;
+                SetMemberValue(plugin, "_debugLogPath", Path.Combine(tempDirectory, "Affinity.distance.debug.log"));
+                StatusDataBase status = new RawStatusData
+                {
+                    RawData = new EvoRawData
+                    {
+                        Graphics = new EvoGraphics { current_km = 12.5f, DistanceTraveled = 12345.5f, status = "AC_LIVE", car_location = "ACEVO_TRACK", is_in_pit_box = true, session_state = new EvoSessionState { ui_enable_drive = true, restart_season_enabled = false } },
+                        StaticInfo = new EvoStaticInfo { session_id = 2 }
+                    }
+                };
+                GameData data = CreateGameDataWithStatus(status);
+                IAffinityGameProfile profile = AffinityGameProfileRegistry.CreateDefault().Resolve("AssettoCorsaEVO");
+                typeof(AffinityPlugin).GetMethod("LogTelemetryDebugSnapshot", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .Invoke(plugin, new object[] { "test", data, profile, "AssettoCorsaEVO", "car", "track", Guid.NewGuid(), status, 0.0, 0.0, 0, false });
+                string line = File.ReadAllText(Path.Combine(tempDirectory, "Affinity.distance.debug.assettocorsaevo.log"));
+                foreach (string expected in new[] { "current_km=12.5", "DistanceTraveled=12345.5", "status=AC_LIVE", "car_location=ACEVO_TRACK", "is_in_pit_box=True", "ui_enable_drive=True", "restart_season_enabled=False", "session_id=2" })
+                {
+                    Assert.IsTrue(line.Contains(expected), line);
+                }
+            }
+            finally
+            {
+                if (Directory.Exists(tempDirectory)) Directory.Delete(tempDirectory, recursive: true);
+            }
+        }
+
+        private sealed class EvoRawData { public EvoGraphics Graphics; public EvoStaticInfo StaticInfo; }
+        [TestMethod]
+        public void AssettoCorsaDebugTelemetry_IncludesDistanceTraveled()
+        {
+            var status = new RawStatusData { RawData = new EvoRawData { Graphics = new EvoGraphics { DistanceTraveled = 3210.5f } } };
+            IAffinityGameProfile profile = AffinityGameProfileRegistry.CreateDefault().Resolve("AssettoCorsa");
+            Assert.IsTrue(profile.GetDebugTelemetry(status).Contains("DistanceTraveled=3210.5"));
+        }
+
+        private sealed class EvoGraphics { public float current_km; public float DistanceTraveled; public string status; public string car_location; public bool is_in_pit_box; public EvoSessionState session_state; }
+        private sealed class EvoSessionState { public bool ui_enable_drive; public bool restart_season_enabled; }
+        private sealed class EvoStaticInfo { public int session_id; }
+
         private static AffinityGameRuntimeState GetRuntimeState(AffinityPlugin plugin)
         {
             FieldInfo field = typeof(AffinityPlugin)

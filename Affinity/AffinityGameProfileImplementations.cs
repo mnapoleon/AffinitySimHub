@@ -31,6 +31,13 @@ namespace Affinity
         {
             return DuplicateCircuitDisplay(trackDisplayName);
         }
+
+        public override string GetDebugTelemetry(GameReaderCommon.StatusDataBase status)
+        {
+            object raw = AffinityReplayDetector.GetRawStatusDataObject(status);
+            AffinityReplayDetector.TryGetMemberValue(raw, "Graphics", out object graphics);
+            return "acGraphics=\"" + AssettoCorsaEvoProfile.DebugValues(graphics, new[] { "DistanceTraveled" }) + "\"";
+        }
     }
 
     internal sealed class AssettoCorsaCompetizioneProfile : AffinityGameProfileBase
@@ -116,6 +123,53 @@ namespace Affinity
         public AssettoCorsaEvoProfile()
             : base("assettocorsaevo", "Assetto Corsa EVO", "3058630.jpg", "Assetto Corsa EVO")
         {
+        }
+
+        public override bool TryGetDistanceCounterMeters(GameReaderCommon.StatusDataBase status, out double meters)
+        {
+            meters = 0.0;
+            object raw = AffinityReplayDetector.GetRawStatusDataObject(status);
+            if (!AffinityReplayDetector.TryGetMemberValue(raw, "Graphics", out object graphics) ||
+                !AffinityReplayDetector.TryGetMemberValue(graphics, "current_km", out object value) || value == null)
+            {
+                return false;
+            }
+
+            try
+            {
+                double kilometers = Convert.ToDouble(value, System.Globalization.CultureInfo.InvariantCulture);
+                meters = kilometers * 1000.0;
+                return kilometers >= 0.0 && !double.IsNaN(meters) && !double.IsInfinity(meters);
+            }
+            catch (Exception ex) when (ex is FormatException || ex is InvalidCastException || ex is OverflowException)
+            {
+                return false;
+            }
+        }
+
+        public override string GetDebugTelemetry(GameReaderCommon.StatusDataBase status)
+        {
+            object raw = AffinityReplayDetector.GetRawStatusDataObject(status);
+            AffinityReplayDetector.TryGetMemberValue(raw, "Graphics", out object graphics);
+            AffinityReplayDetector.TryGetMemberValue(graphics, "session_state", out object session);
+            AffinityReplayDetector.TryGetMemberValue(raw, "StaticInfo", out object staticInfo);
+            return "evoGraphics=\"" + DebugValues(graphics, new[] { "packetId", "current_km", "DistanceTraveled", "total_km", "total_driving_time_s", "status", "car_location", "is_in_pit_box", "is_in_pit_lane", "current_lap_time_ms", "total_lap_count" }) +
+                "\" evoSession=\"" + DebugValues(session, new[] { "time_left_ms", "total_lap", "current_lap", "end_session_flag", "restart_season_enabled", "ui_enable_drive", "ui_enable_setup", "disconnected_from_server" }) +
+                "\" evoStatic=\"" + DebugValues(staticInfo, new[] { "session", "event_id", "session_id" }) + "\"";
+        }
+
+        internal static string DebugValues(object source, string[] names)
+        {
+            var values = new System.Collections.Generic.List<string>();
+            foreach (string name in names)
+            {
+                object value;
+                string formatted = AffinityReplayDetector.TryGetMemberValue(source, name, out value)
+                    ? Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture) ?? "<null>"
+                    : "<missing>";
+                values.Add(name + "=" + formatted);
+            }
+            return string.Join(",", values);
         }
     }
 

@@ -335,6 +335,13 @@ code {
     line-height: 1.7;
 }
 
+.feature-note {
+    max-width: 80ch;
+    margin: 20px 0 0;
+    color: var(--muted);
+    line-height: 1.7;
+}
+
 .screenshot-grid {
     display: flex;
     flex-direction: column;
@@ -350,15 +357,23 @@ code {
     overflow: hidden;
 }
 
-.shot-image {
-    display: block;
-    width: 100%;
-    height: auto;
-    max-height: none;
-    object-fit: initial;
+.shot-crop {
+    overflow: hidden;
     border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 18px;
     background: #050a0d;
+}
+
+.shot-image {
+    display: block;
+    width: 112.1%;
+    height: auto;
+    margin-left: -12.1%;
+}
+
+.shot-crop-settings .shot-image {
+    width: 113.7%;
+    margin-left: -13.7%;
 }
 
 .shot-card figcaption {

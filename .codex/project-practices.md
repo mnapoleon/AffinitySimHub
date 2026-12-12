@@ -4,7 +4,10 @@ Use these practices for each AffinitySimHub change unless the user explicitly as
 
 ## Change Workflow
 
-1. Start by checking repo state: current branch, dirty files, untracked files, and whether the checkout is the main workspace or a worktree.
+1. At the start of each session, check repo state: current branch, dirty files, untracked files, and whether the checkout is the main workspace or a worktree. Before starting new work:
+   - If on `main`, pull the latest changes with a fast-forward-only pull, then create a new branch from the updated `main`.
+   - If on a non-`main` branch, start the new work on a separate new branch based on the latest `main`, rather than adding it to the existing branch. Update `main` first, then branch from it.
+   - Preserve existing changes and untracked files; never discard or carry unrelated work into the new branch. Continuing an existing task stays on its existing branch unless the user asks otherwise.
 2. Use short kebab-case branch names, without `codex/`, unless the user asks otherwise.
 3. Keep each change narrowly scoped. Stage only the intended files and leave unrelated or pre-existing untracked files alone.
 4. For non-trivial feature or behavior changes, sketch the design before coding. For small fixes, state the intended shape briefly before editing.

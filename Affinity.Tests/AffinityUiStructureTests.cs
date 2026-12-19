@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Affinity;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -70,6 +71,14 @@ namespace Affinity.Tests
 
             Assert.IsTrue(xaml.Contains("AlternationCount=\"5\""), "Legend entries should cycle through the donut palette.");
             Assert.IsTrue(xaml.Contains("ItemsControl.AlternationIndex"));
+            XElement legend = distancePanel.Descendants(wpf + "ItemsControl").Single();
+            string[] legendColors = legend.Descendants(wpf + "Setter")
+                .Where(element => (string)element.Attribute("Property") == "Tag")
+                .Select(element => (string)element.Attribute("Value")).ToArray();
+            string palette = controls.Split(new[] { "private static readonly Brush[] SegmentBrushes =" }, StringSplitOptions.None)[1].Split('}')[0];
+            string[] segmentColors = Regex.Matches(palette, "#[0-9A-Fa-f]{6}").Cast<Match>().Select(match => match.Value).ToArray();
+            CollectionAssert.AreEqual(segmentColors, legendColors, "Legend colors must match the donut segments in order.");
+            Assert.AreEqual(5, segmentColors.Distinct().Count(), "Each track should have a distinct color.");
             Assert.IsFalse(distancePanel.ToString().Contains("Width=\"360\""), "The legend should not force a width wider than a narrow settings panel.");
             Assert.IsTrue(controls.Contains("leader.TrackDisplayName"), "The donut center should use the shorter track name.");
             Assert.IsTrue(controls.Contains("TextTrimming.CharacterEllipsis"), "Long center labels should stay on one line.");

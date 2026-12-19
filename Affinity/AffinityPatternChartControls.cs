@@ -120,10 +120,10 @@ namespace Affinity
         private static readonly Brush[] SegmentBrushes =
         {
             CreateBrush("#2CB7F0"),
-            CreateBrush("#55C9F7"),
-            CreateBrush("#79D8FA"),
-            CreateBrush("#9BE5FC"),
-            CreateBrush("#5AA6C7")
+            CreateBrush("#F4A340"),
+            CreateBrush("#76C77A"),
+            CreateBrush("#D888D6"),
+            CreateBrush("#F17474")
         };
 
         private INotifyCollectionChanged observedCollection;

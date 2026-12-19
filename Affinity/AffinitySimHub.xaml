@@ -309,16 +309,16 @@
                                                                     <Setter Property="Tag" Value="#2CB7F0" />
                                                                     <Style.Triggers>
                                                                         <Trigger Property="ItemsControl.AlternationIndex" Value="1">
-                                                                            <Setter Property="Tag" Value="#55C9F7" />
+                                                                            <Setter Property="Tag" Value="#F4A340" />
                                                                         </Trigger>
                                                                         <Trigger Property="ItemsControl.AlternationIndex" Value="2">
-                                                                            <Setter Property="Tag" Value="#79D8FA" />
+                                                                            <Setter Property="Tag" Value="#76C77A" />
                                                                         </Trigger>
                                                                         <Trigger Property="ItemsControl.AlternationIndex" Value="3">
-                                                                            <Setter Property="Tag" Value="#9BE5FC" />
+                                                                            <Setter Property="Tag" Value="#D888D6" />
                                                                         </Trigger>
                                                                         <Trigger Property="ItemsControl.AlternationIndex" Value="4">
-                                                                            <Setter Property="Tag" Value="#5AA6C7" />
+                                                                            <Setter Property="Tag" Value="#F17474" />
                                                                         </Trigger>
                                                                     </Style.Triggers>
                                                                 </Style>

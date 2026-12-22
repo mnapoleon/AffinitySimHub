@@ -301,7 +301,7 @@ namespace Affinity
             };
         }
 
-        private static string FormatUsedTime(double usedTimeSeconds)
+        internal static string FormatUsedTime(double usedTimeSeconds)
         {
             TimeSpan duration = TimeSpan.FromSeconds(System.Math.Max(0.0, usedTimeSeconds));
             int totalHours = (int)duration.TotalHours;

@@ -729,7 +729,7 @@ namespace Affinity
             return _timePeriodSummaries ?? RawSummaries ?? Enumerable.Empty<DistanceSummary>();
         }
 
-        private IEnumerable<TrackDistanceSummary> SortTrackSummaries(IEnumerable<TrackDistanceSummary> summaries)
+        internal IEnumerable<TrackDistanceSummary> SortTrackSummaries(IEnumerable<TrackDistanceSummary> summaries)
         {
             switch (SelectedSortModeKey)
             {
@@ -750,7 +750,7 @@ namespace Affinity
             }
         }
 
-        private IEnumerable<CarDistanceSummary> SortCarSummaries(IEnumerable<CarDistanceSummary> summaries)
+        internal IEnumerable<CarDistanceSummary> SortCarSummaries(IEnumerable<CarDistanceSummary> summaries)
         {
             switch (SelectedSortModeKey)
             {
@@ -810,7 +810,7 @@ namespace Affinity
             return (summary?.CarModel ?? string.Empty).IndexOf(searchText, StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
-        private IEnumerable<T> ApplyResultLimit<T>(IEnumerable<T> summaries)
+        internal IEnumerable<T> ApplyResultLimit<T>(IEnumerable<T> summaries)
         {
             switch (SelectedResultLimitKey)
             {

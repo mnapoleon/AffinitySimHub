@@ -1378,7 +1378,12 @@ namespace Affinity
                 ApplySummarySnapshot(snapshot, refreshHistory ? patternSnapshot : DrivingPatternSnapshot);
                 if (refreshHistory)
                 {
-                    ApplySelectedGameTabTimeFilter();
+                    // Refresh is on Overview, where there is no selected game. Share a query per range.
+                    foreach (var group in GameTabs.Where(t => t.SelectedTimePeriodFilterKey != GameDistanceTab.TimePeriodAllTime)
+                        .GroupBy(t => t.SelectedTimePeriodFilterKey))
+                    {
+                        ApplyGameTabPeriod(group.Key, group);
+                    }
                 }
             });
         }
@@ -1396,38 +1401,29 @@ namespace Affinity
                 return;
             }
 
-            if (!TryGetGameTabTimePeriodUtcRange(
-                selectedTab.SelectedTimePeriodFilterKey,
-                DateTime.Now,
-                out DateTime? startUtc,
-                out DateTime? endUtc))
+            ApplyGameTabPeriod(selectedTab.SelectedTimePeriodFilterKey, new[] { selectedTab });
+        }
+
+        private void ApplyGameTabPeriod(string periodKey, IEnumerable<GameDistanceTab> tabs)
+        {
+            if (!TryGetGameTabTimePeriodUtcRange(periodKey, DateTime.Now, out DateTime? startUtc, out DateTime? endUtc))
             {
-                selectedTab.SetTimePeriodSummaries(selectedTab.RawSummaries);
+                foreach (var tab in tabs)
+                    tab.SetTimePeriodSummaries(tab.RawSummaries);
                 return;
             }
 
-            if (_sqliteRepository == null)
+            var games = tabs.ToDictionary(t => t.GameName, StringComparer.OrdinalIgnoreCase);
+            var rows = _sqliteRepository?.GetGameDistanceSummaries(startUtc, endUtc) ?? new List<DistanceSummary>();
+            var periods = AffinitySummaryBuilder.BuildSnapshot(
+                rows.Where(r => games.ContainsKey(r.GameName)),
+                Settings.DisplayInMiles, _assettoCorsaTrackMap, gameProfiles: _gameProfiles)
+                .GameTabs.ToDictionary(t => t.GameName, StringComparer.OrdinalIgnoreCase);
+            foreach (var tab in games.Values)
             {
-                selectedTab.SetTimePeriodSummaries(Enumerable.Empty<DistanceSummary>());
-                return;
+                periods.TryGetValue(tab.GameName, out GameDistanceTab period);
+                tab.SetTimePeriodSummaries(period?.RawSummaries ?? Enumerable.Empty<DistanceSummary>());
             }
-
-            List<DistanceSummary> periodRows = _sqliteRepository
-                .GetDistanceSummaries(startUtc, endUtc)
-                .Where(summary => string.Equals(summary.GameName, selectedTab.GameName, StringComparison.OrdinalIgnoreCase))
-                .ToList();
-            GameDistanceTab periodTab = AffinitySummaryBuilder
-                .BuildSnapshot(
-                    periodRows,
-                    Settings.DisplayInMiles,
-                    _assettoCorsaTrackMap,
-                    TryResolveGameLogoPath,
-                    TryLoadGameLogo,
-                    _gameProfiles)
-                .GameTabs
-                .FirstOrDefault(tab => string.Equals(tab.GameName, selectedTab.GameName, StringComparison.OrdinalIgnoreCase));
-
-            selectedTab.SetTimePeriodSummaries(periodTab?.RawSummaries ?? Enumerable.Empty<DistanceSummary>());
         }
 
         internal void ApplySelectedPatternRange()
@@ -1623,9 +1619,12 @@ namespace Affinity
                 return database;
             }
 
-            foreach (DistanceSummary summary in _sqliteRepository.GetDistanceSummaries())
+            foreach (DistanceSummary summary in _sqliteRepository.GetGameDistanceSummaries())
             {
                 TrackBucket bucket = GetOrCreateTrackBucket(database, summary.GameName, summary.CarModel, summary.TrackName, summary.TrackNameWithConfig);
+                database.Games[summary.GameName].Cars[summary.CarModel].CarDisplayName = summary.CarDisplayName;
+                // Only retain explicit labels. A promoted track key should supply its new name.
+                bucket.TrackDisplayName = summary.TrackDisplayName == summary.TrackNameWithConfig ? null : summary.TrackDisplayName;
                 bucket.TotalDistanceMeters = summary.TotalDistanceKm * MetersPerKilometer;
                 bucket.UsedTime = summary.UsedTime;
                 bucket.LastUpdatedUtc = summary.LastUpdatedUtc;

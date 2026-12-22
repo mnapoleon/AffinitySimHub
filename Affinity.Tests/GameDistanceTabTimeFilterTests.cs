@@ -220,6 +220,19 @@ namespace Affinity.Tests
             Assert.AreEqual(string.Empty, view.Selected.Layout);
         }
 
+        [TestMethod]
+        public void Explorer_SelectionAfterMidnightUpdatesBothLists()
+        {
+            var tab = BuildTab();
+            var noon = new DateTime(2026, 6, 20, 12, 0, 0, DateTimeKind.Local);
+            tab.SetTimePeriodSummaries(new[] { Row("iRacing", "Car", "spa", 1, 60, noon.ToUniversalTime()) });
+            var view = GameExplorerBuilder.Build(tab, false, "spa", noon.Date);
+            Assert.AreEqual("Today", view.Selected.LastDrivenDisplay);
+            view = GameExplorerBuilder.Select(tab, view, false, "spa", noon.Date.AddDays(1));
+            Assert.AreEqual("Yesterday", view.Selected.LastDrivenDisplay);
+            Assert.AreEqual("Yesterday", view.Related.Single().LastDrivenDisplay);
+        }
+
         private static GameDistanceTab BuildTab()
         {
             Dictionary<string, string> trackMap = new Dictionary<string, string>

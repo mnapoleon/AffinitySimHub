@@ -23,6 +23,7 @@ namespace Affinity
         public IReadOnlyList<GameExplorerRow> Related { get; internal set; } = Array.Empty<GameExplorerRow>();
         public GameExplorerRow Selected { get; internal set; }
         public int RelatedCount { get; internal set; }
+        internal DateTime LocalToday { get; set; }
         public string EmptyMessage { get; internal set; }
         public double PeriodDistanceDisplay { get; internal set; }
         public double PeriodSeconds { get; internal set; }
@@ -38,6 +39,7 @@ namespace Affinity
             var period = tab.GetActiveTimePeriodRows();
             var view = new GameExplorerView
             {
+                LocalToday = localToday,
                 Items = browseCars
                     ? Cars(tab.VisibleCarSummaries, localToday).ToList()
                     : Tracks(tab.VisibleTrackSummaries, localToday).ToList(),
@@ -60,10 +62,14 @@ namespace Affinity
         internal static GameExplorerView Select(GameDistanceTab tab, GameExplorerView source, bool browseCars,
             string preferredKey, DateTime localToday)
         {
+            if (source.LocalToday != localToday)
+                return Build(tab, browseCars, preferredKey, localToday);
+
             var period = tab.GetActiveTimePeriodRows();
             bool byTime = tab.SelectedSortModeKey == GameDistanceTab.SortByTimeDriven;
             var view = new GameExplorerView
             {
+                LocalToday = localToday,
                 Items = source.Items,
                 PeriodDistanceDisplay = source.PeriodDistanceDisplay,
                 PeriodSeconds = source.PeriodSeconds,
@@ -113,7 +119,7 @@ namespace Affinity
             {
                 Rank = index + 1,
                 Key = car.CarModel,
-                Name = car.CarModel,
+                Name = car.CarDisplayName ?? car.CarModel,
                 Layout = string.Empty,
                 DistanceDisplay = car.DistanceDisplay,
                 UsedTime = car.UsedTime,

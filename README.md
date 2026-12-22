@@ -180,7 +180,7 @@ Open a game tab and choose **Tracks** to see which cars you drove at a particula
 
 The banner always shows lifetime totals. **Period** controls the totals beside the filters, the rankings and the selected entry's share. **Rank by** offers Distance, Time driven and Recently driven. The ring shows the share of driving time for Time driven and the share of distance otherwise. The bars compare each related entry with the leader. Recently driven replaces the bars with local dates.
 
-**Show** limits each list independently to All, Top 5 or Top 10. Search and limits leave the period totals, share and related count intact. Each game remembers its view during refreshes and unit changes while SimHub is open. **Reset** restores Tracks, All time, Distance and All.
+**Show** limits each list independently to All, Top 5 or Top 10. Search and limits leave the period totals, share and related count intact. Each game remembers its view during refreshes and unit changes while SimHub is open. **Refresh** on Overview reloads the active periods for all games. **Reset** on a game tab restores Tracks, All time, Distance and All.
 
 ### Track naming
 

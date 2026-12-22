@@ -96,8 +96,10 @@ namespace Affinity.Tests
             Assert.AreEqual(0, plugin.DrivingPatternSnapshot.Comparison.CurrentSessionCount);
         }
 
-        [TestMethod]
-        public void RefreshDistanceSummaries_ExplicitRefreshRequeriesSelectedPeriod()
+        [DataTestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        public void RefreshDistanceSummaries_ExplicitRefreshRequeriesSelectedPeriod(bool fromOverview)
         {
             string directory = Path.Combine(Path.GetTempPath(), "AffinityTests", Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
@@ -116,8 +118,21 @@ namespace Affinity.Tests
                     repository.UpsertSession("other-game", "Assetto Corsa", "MX-5", "spa", "Spa", startedUtc,
                         startedUtc.AddMinutes(6), 6000, 360);
 
+                    plugin.SelectedGameTab.BrowseCars = true;
+                    plugin.SelectedGameTab.ExplorerSearch = "MX";
+                    if (fromOverview)
+                        plugin.SelectedTopLevelTab = plugin.TopLevelTabs[0];
+
                     plugin.RefreshDistanceSummaries();
 
+                    if (fromOverview)
+                    {
+                        Assert.AreSame(plugin.TopLevelTabs[0], plugin.SelectedTopLevelTab);
+                        plugin.SelectedTopLevelTab = plugin.GameTabs.Single();
+                    }
+                    Assert.IsTrue(plugin.SelectedGameTab.BrowseCars);
+                    Assert.AreEqual("MX", plugin.SelectedGameTab.ExplorerSearch);
+                    Assert.AreEqual(2d, plugin.SelectedGameTab.Explorer.PeriodDistanceDisplay);
                     Assert.AreEqual(GameDistanceTab.TimePeriodLast30Days, plugin.SelectedGameTab.SelectedTimePeriodFilterKey);
                     Assert.AreEqual(2.0, plugin.SelectedGameTab.VisibleTrackSummaries.Single().DistanceKm);
                     Assert.AreEqual(120.0, plugin.SelectedGameTab.VisibleCarSummaries.Single().UsedTime);

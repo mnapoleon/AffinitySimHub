@@ -245,6 +245,82 @@ UPDATE tracks SET display_name = 'Monza GP Display';";
         }
 
         [TestMethod]
+        public void Explorer_PreservesSqliteIdentitiesUnderSharedDisplayNames()
+        {
+            using (var repository = CreateRepository())
+            {
+                var start = DateTime.UtcNow.AddHours(-2);
+                repository.UpsertSession("one", "Assetto Corsa", "A", "monza", "monza_a",
+                    start, start.AddMinutes(10), 1000, 600);
+                repository.UpsertSession("two", "Assetto Corsa", "B", "monza", "monza_b",
+                    start, start.AddMinutes(20), 2000, 1200);
+                using (var connection = new System.Data.SQLite.SQLiteConnection($"Data Source={_databasePath};Version=3;"))
+                {
+                    connection.Open();
+                    using (var command = connection.CreateCommand())
+                    {
+                        command.CommandText = "UPDATE tracks SET display_name = 'Monza'; UPDATE cars SET display_name = 'GT3';";
+                        command.ExecuteNonQuery();
+                    }
+                }
+
+                Assert.AreEqual(3d, repository.GetDistanceSummaries().Single().TotalDistanceKm,
+                    "The public display summary still groups identical display labels.");
+                var plugin = LoadPlugin(repository);
+                var tab = plugin.GameTabs.Single();
+                plugin.SelectedTopLevelTab = tab;
+                foreach (string period in new[] { GameDistanceTab.TimePeriodAllTime, GameDistanceTab.TimePeriodLast7Days })
+                {
+                    tab.SelectedTimePeriodFilterKey = period;
+                    plugin.ApplySelectedGameTabTimeFilter();
+                    tab.BrowseCars = false;
+                    Assert.AreEqual(2, tab.Explorer.Items.Count);
+                    tab.ExplorerSelectedKey = "monza_a";
+                    Assert.AreEqual("Monza", tab.Explorer.Selected.Name);
+                    Assert.AreEqual(1d, tab.Explorer.Selected.DistanceDisplay);
+                    Assert.AreEqual("A", tab.Explorer.Related.Single().Key);
+                    tab.BrowseCars = true;
+                    tab.ExplorerSearch = "GT3";
+                    Assert.AreEqual(2, tab.Explorer.Items.Count);
+                    tab.ExplorerSelectedKey = "B";
+                    Assert.AreEqual("GT3", tab.Explorer.Selected.Name);
+                    Assert.AreEqual("monza_b", tab.Explorer.Related.Single().Key);
+                }
+            }
+        }
+
+        [TestMethod]
+        public void Explorer_LegacyTotalsDoNotSupplyDrivingDates()
+        {
+            using (var repository = CreateRepository())
+            {
+                var start = DateTime.UtcNow.AddDays(-2);
+                repository.UpsertSession("legacy-import", "iRacing", "Car", "spa", "spa",
+                    start, start.AddDays(5), 3000, 432000);
+                var view = LoadPlugin(repository).GameTabs.Single().Explorer;
+                Assert.AreEqual(3d, view.PeriodDistanceDisplay);
+                Assert.AreEqual("—", view.Selected.LastDrivenDisplay);
+
+                repository.UpsertSession("real", "iRacing", "Car", "spa", "spa",
+                    start, start.AddMinutes(5), 1000, 300);
+                view = LoadPlugin(repository).GameTabs.Single().Explorer;
+                Assert.AreEqual(4d, view.PeriodDistanceDisplay);
+                Assert.AreEqual(start.AddMinutes(5).ToLocalTime().ToShortDateString(), view.Selected.LastDrivenDisplay);
+            }
+        }
+
+        private static AffinityPlugin LoadPlugin(AffinitySqliteRepository repository)
+        {
+            const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var plugin = new AffinityPlugin();
+            typeof(AffinityPlugin).GetField("_sqliteRepository", flags).SetValue(plugin, repository);
+            object database = typeof(AffinityPlugin).GetMethod("LoadRuntimeDatabase", flags).Invoke(plugin, null);
+            typeof(AffinityPlugin).GetField("_database", flags).SetValue(plugin, database);
+            plugin.RefreshDistanceSummaries();
+            return plugin;
+        }
+
+        [TestMethod]
         public void GetPatternSessions_ReturnsGameScopedDisplayDataWithinHalfOpenRange()
         {
             var startUtc = new DateTime(2026, 5, 1, 4, 0, 0, DateTimeKind.Utc);

@@ -19,11 +19,15 @@ namespace Affinity
 
     public class CarBucket
     {
+        internal string CarDisplayName { get; set; }
+
         public Dictionary<string, TrackBucket> Tracks { get; set; } = new Dictionary<string, TrackBucket>(StringComparer.OrdinalIgnoreCase);
     }
 
     public class TrackBucket
     {
+        internal string TrackDisplayName { get; set; }
+
         public string GameName { get; set; } = string.Empty;
 
         public string CarModel { get; set; } = string.Empty;
@@ -43,6 +47,8 @@ namespace Affinity
 
     public class DistanceSummary
     {
+        internal string CarDisplayName { get; set; }
+
         public string GameName { get; set; } = string.Empty;
 
         public string CarModel { get; set; } = string.Empty;
@@ -89,6 +95,8 @@ namespace Affinity
 
     public class CarDistanceSummary
     {
+        internal string CarDisplayName { get; set; }
+
         public string GameName { get; set; } = string.Empty;
 
         public string CarModel { get; set; } = string.Empty;
@@ -910,7 +918,8 @@ namespace Affinity
                 return true;
             }
 
-            return (summary?.CarModel ?? string.Empty).IndexOf(searchText, StringComparison.OrdinalIgnoreCase) >= 0;
+            return (summary?.CarModel ?? string.Empty).IndexOf(searchText, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                (summary?.CarDisplayName ?? string.Empty).IndexOf(searchText, StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
         internal IEnumerable<T> ApplyResultLimit<T>(IEnumerable<T> summaries)

@@ -40,6 +40,9 @@ namespace Affinity.Tests
                     repository.Dispose();
                     SetField(plugin, "_sqliteRepository", repository);
                 }
+                plugin.SelectedGameTab.BrowseCars = true;
+                plugin.SelectedGameTab.ExplorerSearch = "MX";
+
                 List<string> changedProperties = CaptureChangedProperties(plugin);
                 MethodInfo refresh = typeof(AffinityPlugin).GetMethod("RefreshLiveSummariesIfNeeded", BindingFlags.Instance | BindingFlags.NonPublic);
                 Assert.IsNotNull(refresh);
@@ -58,6 +61,16 @@ namespace Affinity.Tests
                 Assert.AreEqual(1.0, plugin.SelectedGameTab.VisibleTrackSummaries[0].DistanceKm,
                     "Telemetry must retain the cached period distance, not clear it or replace it with cumulative totals.");
                 Assert.AreEqual(60.0, plugin.SelectedGameTab.VisibleCarSummaries.Single().UsedTime);
+                Assert.IsTrue(plugin.SelectedGameTab.BrowseCars);
+                Assert.AreEqual("MX", plugin.SelectedGameTab.ExplorerSearch);
+                Assert.AreEqual(1d, plugin.SelectedGameTab.Explorer.PeriodDistanceDisplay);
+                Assert.AreEqual(60d, plugin.SelectedGameTab.Explorer.PeriodSeconds);
+                plugin.SelectedGameTab.SelectedSortModeKey = GameDistanceTab.SortByDistance;
+                plugin.SelectedGameTab.SelectedResultLimitKey = GameDistanceTab.ResultLimitTop10;
+                plugin.SelectedGameTab.BrowseCars = false;
+                plugin.SelectedGameTab.ExplorerSearch = "Spa";
+                Assert.AreEqual("spa", plugin.SelectedGameTab.ExplorerSelectedKey);
+
                 CollectionAssert.DoesNotContain(changedProperties, "DrivingPatternSnapshot");
                 CollectionAssert.Contains(changedProperties, "OverallTopSummarySection", "The threshold must still refresh live summaries.");
                 Assert.AreEqual(0.0, GetField<double>(plugin, "_pendingMetersSinceSave"));
@@ -112,6 +125,9 @@ namespace Affinity.Tests
                         startedUtc.AddHours(1).AddMinutes(3), 3000, 180);
 
                     plugin.ApplySelectedGameTabTimeFilter();
+
+                    Assert.AreEqual(5d, plugin.SelectedGameTab.Explorer.PeriodDistanceDisplay);
+                    Assert.AreEqual(300d, plugin.SelectedGameTab.Explorer.PeriodSeconds);
 
                     Assert.AreEqual(5.0, plugin.SelectedGameTab.VisibleTrackSummaries.Single().DistanceKm);
                     Assert.AreEqual(300.0, plugin.SelectedGameTab.VisibleCarSummaries.Single().UsedTime);

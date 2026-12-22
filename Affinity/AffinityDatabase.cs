@@ -605,6 +605,25 @@ namespace Affinity
             !string.Equals(SelectedSortModeKey, SortByDistance, StringComparison.Ordinal) ||
             !string.Equals(SelectedResultLimitKey, ResultLimitAll, StringComparison.Ordinal);
 
+        internal void RestoreExplorerState(GameDistanceTab previous)
+        {
+            // The replacement tab is not bound yet. Restore all inputs before evaluating a fallback.
+            _browseCars = previous._browseCars;
+            _explorerSelectedKey = previous._explorerSelectedKey;
+            _selectedTimePeriodFilterKey = previous.SelectedTimePeriodFilterKey;
+            _selectedSortModeKey = previous.SelectedSortModeKey;
+            _selectedResultLimitKey = previous.SelectedResultLimitKey;
+            _trackSearchText = previous.TrackSearchText;
+            _carSearchText = previous.CarSearchText;
+
+            if (_selectedTimePeriodFilterKey != TimePeriodAllTime)
+                _timePeriodSummaries = previous._timePeriodSummaries;
+
+            // BuildSnapshot already populated both unfiltered lists for the default view.
+            if (HasActiveFilter)
+                ApplyActiveFilters();
+        }
+
         public void InitializeVisibleSummaries()
         {
             _timePeriodSummaries = RawSummaries.ToList();

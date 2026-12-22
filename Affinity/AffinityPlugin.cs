@@ -2641,13 +2641,7 @@ namespace Affinity
                     string.Equals(tab.GameName, refreshedTab.GameName, StringComparison.OrdinalIgnoreCase));
                 if (previousTab != null)
                 {
-                    refreshedTab.SelectedTimePeriodFilterKey = previousTab.SelectedTimePeriodFilterKey;
-                    refreshedTab.SelectedSortModeKey = previousTab.SelectedSortModeKey;
-                    refreshedTab.SelectedResultLimitKey = previousTab.SelectedResultLimitKey;
-                    if (!string.Equals(previousTab.SelectedTimePeriodFilterKey, GameDistanceTab.TimePeriodAllTime, StringComparison.Ordinal))
-                    {
-                        refreshedTab.SetTimePeriodSummaries(previousTab.GetActiveTimePeriodRows());
-                    }
+                    refreshedTab.RestoreExplorerState(previousTab);
                 }
             }
             bool canReuseTopLevelTabStructure = CanReuseTopLevelTabStructure(GameTabs, snapshot.GameTabs)

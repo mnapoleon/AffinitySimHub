@@ -180,7 +180,7 @@ namespace Affinity
             InvalidateVisual();
         }
 
-        private static void DrawSegment(DrawingContext context, Point center, double radius, double thickness, AffinityDonutSegment segment, Brush brush)
+        internal static void DrawSegment(DrawingContext context, Point center, double radius, double thickness, AffinityDonutSegment segment, Brush brush)
         {
             var pen = new Pen(brush, thickness) { StartLineCap = PenLineCap.Flat, EndLineCap = PenLineCap.Flat };
             if (segment.SweepAngleDegrees >= 359.999)

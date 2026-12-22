@@ -31,11 +31,9 @@ The current SimHub UI includes:
 - a featured card for the most-driven car, including its game
 - Driving Patterns with observations, charts, and previous-period comparisons
 - a shared pattern range selector for Last 30 days, Last 90 days, and This year
-- a cumulative distance and driving-time card at the top of each game's tab
-- per-game tabs with the game logo and name beside all-time distance and driving time. The top track and car cards below use the same three-column layout.
-- per-game track and car tables
-- per-game track/car cross-filtering
-- per-game period, sort, and top-count filters with a clear action
+- per-game Explorer tabs with lifetime distance, driving time, track count and car count
+- a searchable Tracks or Cars list and a breakdown of the selected entry
+- period totals, a share ring, ranking controls and a Reset button
 - an all-games totals summary
 
 ## Supported Games
@@ -155,7 +153,7 @@ That snapshot produces:
 - all-games total distance
 - all-games total used time
 - per-game tabs
-- per-game top track and top car summaries
+- per-game track and car summaries for Explorer
 - featured cross-game summaries for game, track, and car
 
 This separation is useful because:
@@ -174,7 +172,15 @@ Up to three plain-language observations describe habits such as a favorite track
 
 Patterns need at least five non-legacy finalized sessions in the selected range. Until then, the section explains that more completed sessions are needed. Previous-period comparisons need at least three sessions; otherwise their changes are unavailable while valid current-period patterns still appear. Imported legacy rows are excluded because their migration dates do not represent when the driving happened. Those rows remain part of cumulative totals.
 
-Each game's cumulative distance and driving time now appear at the top of its own tab, ahead of the top-track and top-car highlights. Pattern history is read during summary refreshes and range changes, keeping this work out of the live telemetry loop.
+Pattern history is read during summary refreshes and range changes, keeping this work out of the live telemetry loop.
+
+### Game Explorer
+
+Open a game tab and choose **Tracks** to see which cars you drove at a particular circuit layout. Choose **Cars** to see the tracks you drove in a particular car. Search narrows the starting list. The highlighted entry controls the breakdown on the right. Switching between Tracks and Cars clears the search.
+
+The banner always shows lifetime totals. **Period** controls the totals beside the filters, the rankings and the selected entry's share. **Rank by** offers Distance, Time driven and Recently driven. The ring shows the share of driving time for Time driven and the share of distance otherwise. The bars compare each related entry with the leader. Recently driven replaces the bars with local dates.
+
+**Show** limits each list independently to All, Top 5 or Top 10. Search and limits leave the period totals, share and related count intact. Each game remembers its view during refreshes and unit changes while SimHub is open. **Reset** restores Tracks, All time, Distance and All.
 
 ### Track naming
 
@@ -324,10 +330,8 @@ The Data tab is effectively the reporting surface for the plugin:
 - a Top Overall game banner with all-time distance and driving time, plus track and car cards that identify their games
 - Driving Patterns observations and weekday and track charts for Last 30 days, Last 90 days, or This year
 - full-width trend lines below the values and previous-period comparisons for distance, session count, and median session duration
-- per-game tabs for track/car detail
-- a cumulative distance and driving-time card at the top of each game's tab
-- current-tab track/car cross-filtering
-- current-tab track/car search, period, sort order, and result limit controls
+- per-game Explorer tabs with lifetime and period totals
+- a searchable track or car list, the selected entry's share and a ranked breakdown of related drives
 - all-games totals footer
 
 The Settings tab controls:

@@ -1,8 +1,23 @@
+using System;
+using System.Globalization;
+using System.Windows.Data;
 using System.Windows;
 using System.Windows.Controls;
 
 namespace Affinity
 {
+    // Bound the two scrolling lists even when the outer settings viewer measures with infinite height.
+    public sealed class GameTabHeightConverter : IMultiValueConverter
+    {
+        public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture) =>
+            values[0] is GameDistanceTab && values[1] is double height
+                ? Math.Max(620, height)
+                : double.PositiveInfinity;
+
+        public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture) =>
+            throw new NotSupportedException();
+    }
+
     public partial class AffinitySimHub : UserControl
     {
         private readonly AffinityPlugin _plugin;
@@ -40,7 +55,24 @@ namespace Affinity
 
         private void GameTabFilterSelectionChanged(object sender, SelectionChangedEventArgs e)
         {
+            // One-way binding keeps initialization, refresh and Reset from requesting history.
+            var combo = (ComboBox)sender;
+            if (!combo.IsLoaded || !(combo.DataContext is GameDistanceTab tab) ||
+                !ReferenceEquals(tab, _plugin.SelectedTopLevelTab) ||
+                e.AddedItems.Count != 1 || !(e.AddedItems[0] is GameTabFilterOption period) ||
+                period.Key == tab.SelectedTimePeriodFilterKey)
+                return;
+
+            // Some WPF hosts still expose the previous SelectedValue during SelectionChanged.
+            tab.SelectedTimePeriodFilterKey = period.Key;
             _plugin.ApplySelectedGameTabTimeFilter();
+        }
+
+        private void ExplorerSelectionChanged(object sender, RoutedEventArgs e)
+        {
+            var browser = (ListBox)sender;
+            if (browser.IsLoaded && browser.SelectedItem != null)
+                browser.ScrollIntoView(browser.SelectedItem);
         }
 
         private void PatternRangeSelectionChanged(object sender, SelectionChangedEventArgs e)

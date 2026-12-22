@@ -174,16 +174,46 @@ namespace Affinity.Tests
         }
 
         [TestMethod]
-        public void GameTab_ShowsAllTimeTotalsBeforeTopTrackAndCar()
+        public void GameTab_ShowsExplorerBelowLifetimeTotals()
+        {
+            XNamespace wpf = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+            XNamespace local = "clr-namespace:Affinity";
+            var template = XDocument.Parse(ReadSource("AffinitySimHub.xaml")).Descendants(wpf + "DataTemplate")
+                .Single(t => (string)t.Attribute("DataType") == "{x:Type local:GameDistanceTab}");
+            var selectors = template.Descendants(wpf + "ComboBox").ToArray();
+            Assert.AreEqual(3, selectors.Length);
+            var period = selectors.Single(e => e.Attribute("SelectionChanged") != null);
+            Assert.AreEqual("{Binding TimePeriodFilterOptions}", (string)period.Attribute("ItemsSource"));
+            var browser = template.Descendants(wpf + "ListBox").Single();
+            Assert.AreEqual("{Binding Explorer.Items}", (string)browser.Attribute("ItemsSource"));
+            Assert.AreEqual("Key", (string)browser.Attribute("SelectedValuePath"));
+            Assert.IsTrue(((string)browser.Attribute("SelectedValue")).Contains("ExplorerSelectedKey"));
+            Assert.IsTrue(template.Descendants(wpf + "ItemsControl").Any(e =>
+                (string)e.Attribute("ItemsSource") == "{Binding Explorer.Related}"));
+            Assert.AreEqual(1, template.Descendants(local + "ExplorerShareRing").Count());
+            Assert.AreEqual(2, template.Descendants(wpf + "RadioButton").Count());
+            foreach (var path in new[] { "GameLogo", "TotalDistanceDisplay", "TotalUsedTimeDisplay", "TrackSummaries.Count",
+                "CarSummaries.Count", "ExplorerSearch", "BrowseCars", "Explorer.EmptyMessage", "Explorer.SharePercent" })
+                Assert.IsTrue(template.ToString().Contains(path), path);
+            Assert.IsFalse(template.ToString().Contains("HighlightPresenter"));
+        }
+
+        [TestMethod]
+        public void ExplorerRingGeometry_SweepDegrees()
+        {
+            Assert.AreEqual(0d, ExplorerRingGeometry.SweepDegrees(null));
+            Assert.AreEqual(0d, ExplorerRingGeometry.SweepDegrees(0));
+            Assert.AreEqual(90d, ExplorerRingGeometry.SweepDegrees(25));
+            Assert.AreEqual(360d, ExplorerRingGeometry.SweepDegrees(100));
+        }
+
+        [TestMethod]
+        public void Overview_RetainsGameBannerAndHighlightMetrics()
         {
             XNamespace wpf = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
             XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
             var templates = XDocument.Parse(ReadSource("AffinitySimHub.xaml")).Descendants(wpf + "DataTemplate").ToArray();
-            XElement template = templates
-                .Single(element => (string)element.Attribute("DataType") == "{x:Type local:GameDistanceTab}");
-            XElement presenter = template.Descendants(wpf + "ContentPresenter").First();
-            Assert.AreEqual("{StaticResource GameBanner}", (string)presenter.Attribute("ContentTemplate"));
-            Assert.AreEqual("0", (string)presenter.Attribute("Grid.Row"));
+
             XElement banner = templates.Single(t => (string)t.Attribute(x + "Key") == "GameBanner").Element(wpf + "Border");
             XElement layout = banner.Element(wpf + "Grid");
             Assert.IsNotNull(layout, "The game banner should use a grid.");
@@ -196,10 +226,7 @@ namespace Affinity.Tests
             XElement time = layout.Descendants(wpf + "TextBlock").Single(t => (string)t.Attribute("Text") == "{Binding TotalUsedTimeDisplay}");
             Assert.IsNotNull(distance.Attribute("FontSize"));
             Assert.AreEqual((string)distance.Attribute("FontSize"), (string)time.Attribute("FontSize"));
-            XElement[] highlights = template.Descendants(wpf + "ContentPresenter")
-                .Where(p => (string)p.Attribute("Style") == "{StaticResource HighlightPresenter}").ToArray();
-            CollectionAssert.AreEqual(new[] { "{Binding TopTrackSummary}", "{Binding TopCarSummary}" },
-                highlights.Select(p => (string)p.Attribute("Content")).ToArray());
+
             string[] bindings = templates.Single(t => (string)t.Attribute(x + "Key") == "HighlightMetrics")
                 .Descendants(wpf + "TextBlock").Select(t => (string)t.Attribute("Text")).ToArray();
             CollectionAssert.Contains(bindings, "{Binding DistanceDisplay, StringFormat=N2}");

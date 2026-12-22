@@ -129,7 +129,8 @@ namespace Affinity
                 Rank = index + 1,
                 Key = track.TrackName,
                 Name = track.CircuitNameDisplay,
-                Layout = track.CircuitLayoutDisplay ?? string.Empty,
+                Layout = track.CircuitLayoutDisplay == track.CircuitNameDisplay
+                    ? string.Empty : track.CircuitLayoutDisplay ?? string.Empty,
                 DistanceDisplay = track.DistanceDisplay,
                 UsedTime = track.UsedTime,
                 UsedTimeDisplay = track.UsedTimeDisplay,

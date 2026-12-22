@@ -211,6 +211,15 @@ namespace Affinity.Tests
             Assert.AreEqual(0d, tab.Explorer.PeriodSeconds);
         }
 
+        [TestMethod]
+        public void Explorer_OmitsDuplicateCircuitLabel()
+        {
+            var tab = BuildTab();
+            var view = GameExplorerBuilder.Build(tab, false, "monza_gp", DateTime.Today);
+            Assert.AreEqual("Monza GP", view.Selected.Name);
+            Assert.AreEqual(string.Empty, view.Selected.Layout);
+        }
+
         private static GameDistanceTab BuildTab()
         {
             Dictionary<string, string> trackMap = new Dictionary<string, string>

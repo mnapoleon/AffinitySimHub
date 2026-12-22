@@ -210,6 +210,55 @@ namespace Affinity.Tests
             Assert.AreEqual("Porsche 911 GT3 R", tab.TopCarSummary.CarModel);
         }
 
+        [TestMethod]
+        public void Explorer_ModeSearchAndReset()
+        {
+            var tab = BuildSnapshot().GameTabs.Single();
+            Assert.AreEqual("spa", tab.Explorer.Selected.Key);
+            tab.ExplorerSearch = "Monza";
+            Assert.AreEqual("monza_gp", tab.Explorer.Selected.Key);
+            tab.BrowseCars = true;
+            Assert.AreEqual("", tab.ExplorerSearch);
+            Assert.AreEqual("Ferrari 488 GT3", tab.Explorer.Selected.Key);
+            tab.ExplorerSearch = "missing";
+            Assert.IsNull(tab.Explorer.Selected);
+            Assert.AreEqual(0, tab.Explorer.Related.Count);
+            Assert.AreEqual("No matching cars", tab.Explorer.EmptyMessage);
+            tab.ClearFilter();
+            Assert.IsFalse(tab.BrowseCars);
+            Assert.AreEqual("spa", tab.Explorer.Selected.Key);
+            Assert.IsFalse(tab.HasActiveFilter);
+        }
+
+        [TestMethod]
+        public void Explorer_ResolvesSelectionAfterFilters()
+        {
+            var tab = BuildSnapshot().GameTabs.Single();
+            var changed = new List<string>();
+            tab.PropertyChanged += (sender, e) => changed.Add(e.PropertyName);
+            var items = tab.Explorer.Items;
+            tab.ExplorerSelectedKey = "monza_gp";
+            Assert.AreSame(items, tab.Explorer.Items, "Moving the selection should keep the list and keyboard focus.");
+            tab.ExplorerSelectedKey = null;
+            tab.SelectedSortModeKey = GameDistanceTab.SortByTimeDriven;
+            Assert.AreEqual("monza_gp", tab.ExplorerSelectedKey);
+            tab.ExplorerSearch = "spa";
+            Assert.AreEqual("spa", tab.ExplorerSelectedKey);
+            tab.ExplorerSearch = "";
+            Assert.AreEqual("spa", tab.ExplorerSelectedKey);
+            tab.SetTimePeriodSummaries(Enumerable.Range(1, 6).Select(i => new DistanceSummary
+            {
+                TrackNameWithConfig = "Track " + i, CarModel = "A", UsedTime = i
+            }));
+            tab.ExplorerSelectedKey = "Track 1";
+            Assert.AreEqual(6, tab.Explorer.Selected.Rank);
+            changed.Clear();
+            tab.SelectedResultLimitKey = GameDistanceTab.ResultLimitTop5;
+            Assert.AreEqual("Track 6", tab.ExplorerSelectedKey);
+            CollectionAssert.Contains(changed, nameof(tab.Explorer));
+            CollectionAssert.Contains(changed, nameof(tab.ExplorerSelectedKey));
+        }
+
         private static AffinitySummarySnapshot BuildSnapshot()
         {
             List<DistanceSummary> rows = new List<DistanceSummary>

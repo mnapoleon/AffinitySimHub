@@ -23,6 +23,7 @@ namespace Affinity
         public IReadOnlyList<GameExplorerRow> Related { get; internal set; } = Array.Empty<GameExplorerRow>();
         public GameExplorerRow Selected { get; internal set; }
         public int RelatedCount { get; internal set; }
+        public string EmptyMessage { get; internal set; }
         public double PeriodDistanceDisplay { get; internal set; }
         public double PeriodSeconds { get; internal set; }
         public string PeriodUsedTimeDisplay => AffinitySummaryBuilder.FormatUsedTime(PeriodSeconds);
@@ -35,7 +36,6 @@ namespace Affinity
         internal static GameExplorerView Build(GameDistanceTab tab, bool browseCars, string preferredKey, DateTime localToday)
         {
             var period = tab.GetActiveTimePeriodRows();
-            var byTime = tab.SelectedSortModeKey == GameDistanceTab.SortByTimeDriven;
             var view = new GameExplorerView
             {
                 Items = browseCars
@@ -46,6 +46,30 @@ namespace Affinity
                 ShowBars = tab.SelectedSortModeKey != GameDistanceTab.SortByRecentlyDriven
             };
 
+            if (view.Items.Count == 0)
+            {
+                view.EmptyMessage = !period.Any() ? "No driving in this period"
+                    : browseCars ? "No matching cars" : "No matching tracks";
+                return view;
+            }
+
+            return Select(tab, view, browseCars, preferredKey, localToday);
+        }
+
+        // Retain the same list while navigating so WPF keeps keyboard focus and scroll position.
+        internal static GameExplorerView Select(GameDistanceTab tab, GameExplorerView source, bool browseCars,
+            string preferredKey, DateTime localToday)
+        {
+            var period = tab.GetActiveTimePeriodRows();
+            bool byTime = tab.SelectedSortModeKey == GameDistanceTab.SortByTimeDriven;
+            var view = new GameExplorerView
+            {
+                Items = source.Items,
+                PeriodDistanceDisplay = source.PeriodDistanceDisplay,
+                PeriodSeconds = source.PeriodSeconds,
+                ShowBars = source.ShowBars,
+                EmptyMessage = source.EmptyMessage
+            };
             // Search and Top N affect the browser, never the share denominator.
             var selected = view.Items.FirstOrDefault(r => r.Key == preferredKey) ?? view.Items.FirstOrDefault();
             if (selected == null)

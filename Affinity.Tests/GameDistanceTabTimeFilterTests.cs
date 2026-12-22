@@ -197,6 +197,20 @@ namespace Affinity.Tests
             Assert.IsNull(GameExplorerBuilder.Build(tab, false, "T0", noon.Date).SharePercent);
         }
 
+        [TestMethod]
+        public void Explorer_EmptyPeriod()
+        {
+            var tab = BuildTab();
+            Assert.IsNotNull(tab.Explorer.Selected);
+            tab.SetTimePeriodSummaries(Array.Empty<DistanceSummary>());
+            Assert.AreEqual("No driving in this period", tab.Explorer.EmptyMessage);
+            Assert.IsNull(tab.ExplorerSelectedKey);
+            Assert.IsNull(tab.Explorer.Selected);
+            Assert.IsNull(tab.Explorer.SharePercent);
+            Assert.AreEqual(0d, tab.Explorer.PeriodDistanceDisplay);
+            Assert.AreEqual(0d, tab.Explorer.PeriodSeconds);
+        }
+
         private static GameDistanceTab BuildTab()
         {
             Dictionary<string, string> trackMap = new Dictionary<string, string>

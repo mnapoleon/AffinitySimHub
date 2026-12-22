@@ -32,7 +32,7 @@ The current SimHub UI includes:
 - Driving Patterns with observations, charts, and previous-period comparisons
 - a shared pattern range selector for Last 30 days, Last 90 days, and This year
 - a cumulative distance and driving-time card at the top of each game's tab
-- per-game tabs with top-track and top-car highlights
+- per-game tabs with the game logo and name beside all-time distance and driving time. The top track and car cards below use the same three-column layout.
 - per-game track and car tables
 - per-game track/car cross-filtering
 - per-game period, sort, and top-count filters with a clear action
@@ -321,9 +321,9 @@ The Data tab is effectively the reporting surface for the plugin:
 
 - live tracking status with current game, car, and track context
 - current-session and current-context distance totals
-- featured all-time summary cards across all games
-- Driving Patterns observations and charts for Last 30 days, Last 90 days, or This year
-- previous-period distance, session-count, and typical-duration comparisons
+- a Top Overall game banner with all-time distance and driving time, plus track and car cards that identify their games
+- Driving Patterns observations and weekday and track charts for Last 30 days, Last 90 days, or This year
+- full-width trend lines below the values and previous-period comparisons for distance, session count, and median session duration
 - per-game tabs for track/car detail
 - a cumulative distance and driving-time card at the top of each game's tab
 - current-tab track/car cross-filtering

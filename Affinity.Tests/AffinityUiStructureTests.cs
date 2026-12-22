@@ -132,6 +132,19 @@ namespace Affinity.Tests
             Assert.AreEqual(3, comparisonCards.Length);
             Assert.IsTrue(comparisonCards.All(card => card.Attribute("Width") == null));
             Assert.IsTrue(comparisonCards.All(card => (string)card.Attribute("Margin") == "0,0,10,10"));
+            foreach (XElement card in comparisonCards)
+            {
+                Assert.AreEqual("204", (string)card.Attribute("MinHeight"));
+                XElement panel = card.Element(wpf + "DockPanel");
+                Assert.IsNotNull(panel);
+                XElement values = panel.Elements().First();
+                Assert.AreEqual("Top", (string)values.Attribute("DockPanel.Dock"));
+                Assert.IsTrue(values.Descendants(wpf + "Viewbox").Any());
+                XElement trend = panel.Elements().Last();
+                Assert.AreEqual(local + "AffinitySparkline", trend.Name);
+                Assert.IsNull(trend.Attribute("Width"));
+                Assert.IsNull(trend.Attribute("Height"));
+            }
             CollectionAssert.AreEquivalent(
                 new[]
                 {
@@ -145,16 +158,52 @@ namespace Affinity.Tests
         }
 
         [TestMethod]
+        public void Overview_UsesSharedHighlightsAndPatternCardFormatting()
+        {
+            XNamespace wpf = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+            XElement overview = XDocument.Parse(ReadSource("AffinitySimHub.xaml")).Descendants(wpf + "DataTemplate")
+                .Single(t => (string)t.Attribute("DataType") == "{x:Type local:AffinityOverviewTab}");
+            var presenters = overview.Descendants(wpf + "ContentPresenter").ToArray();
+            Assert.IsTrue(presenters.Any(p => (string)p.Attribute("Content") == "{Binding FeaturedGameTab}" &&
+                (string)p.Attribute("ContentTemplate") == "{StaticResource GameBanner}"));
+            CollectionAssert.AreEqual(new[] { "{Binding FeaturedTrackSummary}", "{Binding FeaturedCarSummary}" },
+                presenters.Where(p => (string)p.Attribute("Style") == "{StaticResource HighlightPresenter}")
+                    .Select(p => (string)p.Attribute("Content")).ToArray());
+            Assert.AreEqual(6, overview.Descendants(wpf + "Border").Count(b => (string)b.Attribute("Style") == "{StaticResource PatternCard}"));
+            Assert.AreEqual(3, overview.Descendants(wpf + "Viewbox").Count(v => (string)v.Attribute("StretchDirection") == "DownOnly"));
+        }
+
+        [TestMethod]
         public void GameTab_ShowsAllTimeTotalsBeforeTopTrackAndCar()
         {
             XNamespace wpf = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
-            XElement template = XDocument.Parse(ReadSource("AffinitySimHub.xaml")).Descendants(wpf + "DataTemplate")
+            XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
+            var templates = XDocument.Parse(ReadSource("AffinitySimHub.xaml")).Descendants(wpf + "DataTemplate").ToArray();
+            XElement template = templates
                 .Single(element => (string)element.Attribute("DataType") == "{x:Type local:GameDistanceTab}");
-            string[] bindings = template.Descendants(wpf + "TextBlock").Select(element => (string)element.Attribute("Text") ?? string.Empty).ToArray();
-            int totalIndex = Array.FindIndex(bindings, binding => binding.StartsWith("{Binding TotalDistanceDisplay,"));
-            int trackIndex = Array.FindIndex(bindings, binding => binding.StartsWith("{Binding TopTrackSummary.TrackDisplayName,"));
-            Assert.IsTrue(totalIndex >= 0 && totalIndex < trackIndex, "The game total card should precede track/car summaries.");
-            Assert.IsTrue(bindings.Any(binding => binding.StartsWith("{Binding TotalUsedTimeDisplay,")));
+            XElement presenter = template.Descendants(wpf + "ContentPresenter").First();
+            Assert.AreEqual("{StaticResource GameBanner}", (string)presenter.Attribute("ContentTemplate"));
+            Assert.AreEqual("0", (string)presenter.Attribute("Grid.Row"));
+            XElement banner = templates.Single(t => (string)t.Attribute(x + "Key") == "GameBanner").Element(wpf + "Border");
+            XElement layout = banner.Element(wpf + "Grid");
+            Assert.IsNotNull(layout, "The game banner should use a grid.");
+            XElement identity = layout.Element(wpf + "Grid");
+            Assert.IsNotNull(identity, "Keep the logo and game name together in the first third.");
+            Assert.IsTrue(identity.Descendants(wpf + "TextBlock").Any(t => (string)t.Attribute("Text") == "{Binding GameName}"));
+            Assert.AreEqual("{Binding GameLogo}", (string)banner.Descendants(wpf + "Image").Single().Attribute("Source"));
+            Assert.IsTrue(identity.Descendants(wpf + "Image").Any());
+            XElement distance = layout.Descendants(wpf + "TextBlock").Single(t => (string)t.Attribute("Text") == "{Binding TotalDistanceDisplay, StringFormat=N2}");
+            XElement time = layout.Descendants(wpf + "TextBlock").Single(t => (string)t.Attribute("Text") == "{Binding TotalUsedTimeDisplay}");
+            Assert.IsNotNull(distance.Attribute("FontSize"));
+            Assert.AreEqual((string)distance.Attribute("FontSize"), (string)time.Attribute("FontSize"));
+            XElement[] highlights = template.Descendants(wpf + "ContentPresenter")
+                .Where(p => (string)p.Attribute("Style") == "{StaticResource HighlightPresenter}").ToArray();
+            CollectionAssert.AreEqual(new[] { "{Binding TopTrackSummary}", "{Binding TopCarSummary}" },
+                highlights.Select(p => (string)p.Attribute("Content")).ToArray());
+            string[] bindings = templates.Single(t => (string)t.Attribute(x + "Key") == "HighlightMetrics")
+                .Descendants(wpf + "TextBlock").Select(t => (string)t.Attribute("Text")).ToArray();
+            CollectionAssert.Contains(bindings, "{Binding DistanceDisplay, StringFormat=N2}");
+            CollectionAssert.Contains(bindings, "{Binding UsedTimeDisplay}");
         }
 
         [TestMethod]

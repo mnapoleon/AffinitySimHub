@@ -20,6 +20,112 @@
             </styles:SHTabControl.ItemTemplate>
 
             <styles:SHTabControl.Resources>
+                <DataTemplate x:Key="GameBanner">
+                    <Border Padding="16,14" Background="#252525"
+                            BorderBrush="#2CB7F0" BorderThickness="1" CornerRadius="6">
+                        <Grid MinHeight="92">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid Margin="8,0,16,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="3*" />
+                                    <ColumnDefinition Width="2*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center">
+                                    <StackPanel.Style>
+                                        <Style TargetType="StackPanel">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasGameLogo}" Value="False">
+                                                    <Setter Property="Grid.ColumnSpan" Value="2" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </StackPanel.Style>
+                                    <TextBlock Foreground="#89D9FF" FontSize="14" FontWeight="SemiBold" Text="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContentPresenter}}" TextWrapping="Wrap" />
+                                    <TextBlock Margin="0,4,0,0" FontSize="24" FontWeight="SemiBold"
+                                               Text="{Binding GameName}" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <Image Grid.Column="1" Margin="8,0,0,0" MaxWidth="132" MaxHeight="84"
+                                       Source="{Binding GameLogo}" Stretch="Uniform" />
+                            </Grid>
+                            <Border Grid.Column="1" Margin="0,6" BorderBrush="#505050" BorderThickness="1,0,1,0" />
+                            <StackPanel Grid.Column="1" Margin="16,0" VerticalAlignment="Center">
+                                <TextBlock HorizontalAlignment="Center" Foreground="#89D9FF" FontSize="16"
+                                           FontWeight="SemiBold" Text="Total distance" />
+                                <Viewbox Margin="0,4,0,0" StretchDirection="DownOnly">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock FontSize="39" FontWeight="Bold" Text="{Binding TotalDistanceDisplay, StringFormat=N2}" />
+                                        <TextBlock Margin="8,0,0,0" FontSize="39" FontWeight="Bold"
+                                                   Text="{Binding DataContext.DistanceUnitLabel, ElementName=Root}" />
+                                    </StackPanel>
+                                </Viewbox>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Margin="16,0" VerticalAlignment="Center">
+                                <TextBlock HorizontalAlignment="Center" Foreground="#89D9FF" FontSize="16"
+                                           FontWeight="SemiBold" Text="Time driven" />
+                                <Viewbox Margin="0,4,0,0" StretchDirection="DownOnly">
+                                    <TextBlock FontSize="39" FontWeight="Bold" Text="{Binding TotalUsedTimeDisplay}" />
+                                </Viewbox>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+
+                <DataTemplate x:Key="HighlightMetrics">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border Margin="0,4" BorderBrush="#505050" BorderThickness="1,0,1,0" />
+                        <StackPanel Margin="8,0" VerticalAlignment="Center">
+                            <TextBlock HorizontalAlignment="Center" Foreground="#89D9FF" FontSize="14"
+                                       FontWeight="SemiBold" Text="Distance" />
+                            <Viewbox Height="36" Margin="0,4,0,0" StretchDirection="DownOnly">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock FontSize="26" FontWeight="Bold" Text="{Binding DistanceDisplay, StringFormat=N2}" />
+                                    <TextBlock Margin="5,0,0,0" FontSize="26" FontWeight="Bold"
+                                               Text="{Binding DataContext.DistanceUnitLabel, ElementName=Root}" />
+                                </StackPanel>
+                            </Viewbox>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Margin="8,0" VerticalAlignment="Center">
+                            <TextBlock HorizontalAlignment="Center" Foreground="#89D9FF" FontSize="14"
+                                       FontWeight="SemiBold" Text="Time driven" />
+                            <Viewbox Height="36" Margin="0,4,0,0" StretchDirection="DownOnly">
+                                <TextBlock FontSize="26" FontWeight="Bold" Text="{Binding UsedTimeDisplay}" />
+                            </Viewbox>
+                        </StackPanel>
+                    </Grid>
+                </DataTemplate>
+                <Style x:Key="HighlightPresenter" TargetType="ContentPresenter">
+                    <Setter Property="ContentTemplate" Value="{StaticResource HighlightMetrics}" />
+                    <Style.Triggers>
+                        <Trigger Property="Content" Value="{x:Null}">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                    </Style.Triggers>
+                </Style>
+                <Style x:Key="HighlightCard" TargetType="Border">
+                    <Setter Property="Padding" Value="12,10" />
+                    <Setter Property="Background" Value="#252525" />
+                    <Setter Property="BorderBrush" Value="#2CB7F0" />
+                    <Setter Property="BorderThickness" Value="1" />
+                    <Setter Property="CornerRadius" Value="6" />
+                </Style>
+                <Style x:Key="PatternCard" TargetType="Border" BasedOn="{StaticResource HighlightCard}">
+                    <Setter Property="Margin" Value="0,0,10,10" />
+                </Style>
+                <Style x:Key="PatternHeading" TargetType="TextBlock">
+                    <Setter Property="Foreground" Value="#89D9FF" />
+                    <Setter Property="FontSize" Value="16" />
+                    <Setter Property="FontWeight" Value="SemiBold" />
+                    <Setter Property="TextWrapping" Value="Wrap" />
+                </Style>
+
                 <DataTemplate DataType="{x:Type local:AffinityOverviewTab}">
                     <StackPanel>
                         <styles:SHSection>
@@ -32,184 +138,73 @@
                                                Text="{Binding Header}" />
 
                                     <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="16" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="16" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-
-                                        <Border Grid.Column="0"
-                                                Padding="16,14"
-                                                Background="#252525"
-                                                BorderBrush="#2CB7F0"
-                                                BorderThickness="1"
-                                                CornerRadius="6">
-                                            <StackPanel>
-                                                <TextBlock Foreground="#89D9FF"
-                                                           FontSize="12"
-                                                           FontWeight="SemiBold"
-                                                           Text="Most distance driven" />
-                                                <Grid Margin="0,8,0,0">
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="*" />
-                                                        <ColumnDefinition Width="Auto" />
-                                                    </Grid.ColumnDefinitions>
-                                                    <Grid.RowDefinitions>
-                                                        <RowDefinition Height="Auto" />
-                                                        <RowDefinition Height="Auto" />
-                                                        <RowDefinition Height="Auto" />
-                                                    </Grid.RowDefinitions>
-
-                                                    <TextBlock Grid.Row="0"
-                                                               Grid.Column="0"
-                                                               VerticalAlignment="Center"
-                                                               FontSize="24"
-                                                               FontWeight="Bold"
-                                                               Text="{Binding FeaturedGameTab.GameName, FallbackValue=none, TargetNullValue=none}"
-                                                               TextTrimming="CharacterEllipsis" />
-                                                    <StackPanel Grid.Row="1"
-                                                                Grid.Column="0"
-                                                                Margin="0,10,0,0"
-                                                                Orientation="Horizontal">
-                                                        <TextBlock VerticalAlignment="Bottom"
-                                                                   FontSize="22"
-                                                                   FontWeight="Bold"
-                                                                   Text="{Binding FeaturedGameTab.TotalDistanceDisplay, StringFormat=F2, FallbackValue=0.00, TargetNullValue=0.00}" />
-                                                        <TextBlock Margin="6,0,0,0"
-                                                                   VerticalAlignment="Bottom"
-                                                                   FontSize="13"
-                                                                   FontWeight="SemiBold"
-                                                                   Text="{Binding DataContext.DistanceUnitLabel, ElementName=Root}" />
-                                                    </StackPanel>
-                                                    <TextBlock Grid.Row="2"
-                                                               Grid.Column="0"
-                                                               Margin="0,6,0,0"
-                                                               FontSize="18"
-                                                               FontWeight="Bold"
-                                                               Foreground="#D8D8D8"
-                                                               Text="{Binding FeaturedGameTab.TotalUsedTimeDisplay, StringFormat=Time driven: {0}, FallbackValue=Time driven: none, TargetNullValue=Time driven: none}" />
-
-                                                    <Image Grid.Row="0"
-                                                           Grid.Column="1"
-                                                           Grid.RowSpan="3"
-                                                           Width="128"
-                                                           Height="96"
-                                                           Margin="16,0,0,0"
-                                                           HorizontalAlignment="Right"
-                                                           VerticalAlignment="Center"
-                                                           Source="{Binding FeaturedGameTab.GameLogo}"
-                                                           Stretch="Uniform">
-                                                        <Image.Style>
-                                                            <Style TargetType="Image">
-                                                                <Setter Property="Visibility" Value="Visible" />
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding FeaturedGameTab.HasGameLogo}" Value="False">
-                                                                        <Setter Property="Visibility" Value="Collapsed" />
-                                                                    </DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </Image.Style>
-                                                    </Image>
-                                                </Grid>
-                                                <TextBlock Margin="0,4,0,0"
-                                                           FontSize="13"
-                                                           Foreground="#D8D8D8"
-                                                           Text="{Binding EmptyStateText}">
-                                                    <TextBlock.Style>
-                                                        <Style TargetType="TextBlock">
+                                        <TextBlock Margin="16" FontSize="18" Text="{Binding EmptyStateText}">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding HasFeaturedGame}" Value="True">
                                                             <Setter Property="Visibility" Value="Collapsed" />
-                                                            <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding HasFeaturedGame}" Value="False">
-                                                                    <Setter Property="Visibility" Value="Visible" />
-                                                                </DataTrigger>
-                                                            </Style.Triggers>
-                                                        </Style>
-                                                    </TextBlock.Style>
-                                                </TextBlock>
-                                            </StackPanel>
-                                        </Border>
-
-                                        <Border Grid.Column="2"
-                                                Padding="16,14"
-                                                Background="#252525"
-                                                BorderBrush="#2CB7F0"
-                                                BorderThickness="1"
-                                                CornerRadius="6">
-                                            <StackPanel>
-                                                <TextBlock Foreground="#89D9FF"
-                                                           FontSize="12"
-                                                           FontWeight="SemiBold"
-                                                           Text="Most distance on track" />
-                                                <TextBlock Margin="0,8,0,0"
-                                                           FontSize="24"
-                                                           FontWeight="Bold"
-                                                           Text="{Binding FeaturedTrackSummary.TrackDisplayName, FallbackValue=none, TargetNullValue=none}"
-                                                           TextTrimming="CharacterEllipsis" />
-                                                <TextBlock Margin="0,4,0,0"
-                                                           FontSize="13"
-                                                           Foreground="#D8D8D8"
-                                                           Text="{Binding FeaturedTrackSummary.GameName, StringFormat=Game: {0}, FallbackValue=No driving history, TargetNullValue=No driving history}" />
-                                                <StackPanel Margin="0,10,0,0"
-                                                            Orientation="Horizontal">
-                                                    <TextBlock VerticalAlignment="Bottom"
-                                                               FontSize="22"
-                                                               FontWeight="Bold"
-                                                               Text="{Binding FeaturedTrackSummary.DistanceDisplay, StringFormat=F2, FallbackValue=0.00, TargetNullValue=0.00}" />
-                                                    <TextBlock Margin="6,0,0,0"
-                                                               VerticalAlignment="Bottom"
-                                                               FontSize="13"
-                                                               FontWeight="SemiBold"
-                                                               Text="{Binding DataContext.DistanceUnitLabel, ElementName=Root}" />
-                                                </StackPanel>
-                                                <TextBlock Margin="0,6,0,0"
-                                                           FontSize="18"
-                                                           FontWeight="Bold"
-                                                           Foreground="#D8D8D8"
-                                                           Text="{Binding FeaturedTrackSummary.UsedTimeDisplay, StringFormat=Time driven: {0}, FallbackValue=Time driven: none, TargetNullValue=Time driven: none}" />
-                                            </StackPanel>
-                                        </Border>
-
-                                        <Border Grid.Column="4"
-                                                Padding="16,14"
-                                                Background="#252525"
-                                                BorderBrush="#2CB7F0"
-                                                BorderThickness="1"
-                                                CornerRadius="6">
-                                            <StackPanel>
-                                                <TextBlock Foreground="#89D9FF"
-                                                           FontSize="12"
-                                                           FontWeight="SemiBold"
-                                                           Text="Most distance in car" />
-                                                <TextBlock Margin="0,8,0,0"
-                                                           FontSize="24"
-                                                           FontWeight="Bold"
-                                                           Text="{Binding FeaturedCarSummary.CarModel, FallbackValue=none, TargetNullValue=none}"
-                                                           TextTrimming="CharacterEllipsis" />
-                                                <TextBlock Margin="0,4,0,0"
-                                                           FontSize="13"
-                                                           Foreground="#D8D8D8"
-                                                           Text="{Binding FeaturedCarSummary.GameName, StringFormat=Game: {0}, FallbackValue=No driving history, TargetNullValue=No driving history}" />
-                                                <StackPanel Margin="0,10,0,0"
-                                                            Orientation="Horizontal">
-                                                    <TextBlock VerticalAlignment="Bottom"
-                                                               FontSize="22"
-                                                               FontWeight="Bold"
-                                                               Text="{Binding FeaturedCarSummary.DistanceDisplay, StringFormat=F2, FallbackValue=0.00, TargetNullValue=0.00}" />
-                                                    <TextBlock Margin="6,0,0,0"
-                                                               VerticalAlignment="Bottom"
-                                                               FontSize="13"
-                                                               FontWeight="SemiBold"
-                                                               Text="{Binding DataContext.DistanceUnitLabel, ElementName=Root}" />
-                                                </StackPanel>
-                                                <TextBlock Margin="0,6,0,0"
-                                                           FontSize="18"
-                                                           FontWeight="Bold"
-                                                           Foreground="#D8D8D8"
-                                                           Text="{Binding FeaturedCarSummary.UsedTimeDisplay, StringFormat=Time driven: {0}, FallbackValue=Time driven: none, TargetNullValue=Time driven: none}" />
-                                            </StackPanel>
-                                        </Border>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                        <StackPanel>
+                                            <StackPanel.Style>
+                                                <Style TargetType="StackPanel">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding HasFeaturedGame}" Value="False">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </StackPanel.Style>
+                                            <ContentPresenter Content="{Binding FeaturedGameTab}" Tag="Most distance driven"
+                                                              ContentTemplate="{StaticResource GameBanner}" />
+                                            <Grid Margin="0,4,0,0">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="16" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <Border Grid.Column="0" Style="{StaticResource HighlightCard}">
+                                                    <Grid MinHeight="76">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="2*" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <StackPanel Margin="4,0,8,0" VerticalAlignment="Center">
+                                                            <TextBlock Foreground="#89D9FF" FontSize="14" FontWeight="SemiBold"
+                                                                       Text="Top track by distance" TextWrapping="Wrap" />
+                                                            <TextBlock Margin="0,4,0,0" FontSize="19" FontWeight="SemiBold" TextWrapping="Wrap"
+                                                                       Text="{Binding FeaturedTrackSummary.TrackDisplayName, FallbackValue=none, TargetNullValue=none}" />
+                                                            <TextBlock Foreground="#D8D8D8" TextWrapping="Wrap"
+                                                                       Text="{Binding FeaturedTrackSummary.GameName, FallbackValue=No driving history, TargetNullValue=No driving history}" />
+                                                        </StackPanel>
+                                                        <ContentPresenter Grid.Column="1" Content="{Binding FeaturedTrackSummary}"
+                                                                          Style="{StaticResource HighlightPresenter}" />
+                                                    </Grid>
+                                                </Border>
+                                                <Border Grid.Column="2" Style="{StaticResource HighlightCard}">
+                                                    <Grid MinHeight="76">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="2*" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <StackPanel Margin="4,0,8,0" VerticalAlignment="Center">
+                                                            <TextBlock Foreground="#89D9FF" FontSize="14" FontWeight="SemiBold"
+                                                                       Text="Top car by distance" TextWrapping="Wrap" />
+                                                            <TextBlock Margin="0,4,0,0" FontSize="19" FontWeight="SemiBold" TextWrapping="Wrap"
+                                                                       Text="{Binding FeaturedCarSummary.CarModel, FallbackValue=none, TargetNullValue=none}" />
+                                                            <TextBlock Foreground="#D8D8D8" TextWrapping="Wrap"
+                                                                       Text="{Binding FeaturedCarSummary.GameName, FallbackValue=No driving history, TargetNullValue=No driving history}" />
+                                                        </StackPanel>
+                                                        <ContentPresenter Grid.Column="1" Content="{Binding FeaturedCarSummary}"
+                                                                          Style="{StaticResource HighlightPresenter}" />
+                                                    </Grid>
+                                                </Border>
+                                            </Grid>
+                                        </StackPanel>
                                     </Grid>
                                 </StackPanel>
 
@@ -225,7 +220,7 @@
                                                   SelectionChanged="PatternRangeSelectionChanged" />
                                     </StackPanel>
                                     <StackPanel DataContext="{Binding DataContext.DrivingPatternSnapshot, ElementName=Root}">
-                                        <Border Padding="16,14" Background="#252525" BorderBrush="#3A3A3A" BorderThickness="1" CornerRadius="6">
+                                        <Border Padding="16,14" Background="#252525" BorderBrush="#2CB7F0" BorderThickness="1" CornerRadius="6">
                                             <Border.Style>
                                                 <Style TargetType="Border">
                                                     <Setter Property="Visibility" Value="Visible" />
@@ -258,22 +253,22 @@
                                                 </ItemsControl.ItemsPanel>
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate>
-                                                        <Border MinHeight="112" Margin="0,0,10,10" Padding="12,10"
-                                                                Background="#252525" BorderBrush="#2CB7F0" BorderThickness="1" CornerRadius="4">
+                                                        <Border MinHeight="112" Margin="0,0,10,10" Style="{StaticResource PatternCard}">
                                                             <StackPanel>
-                                                                <TextBlock Foreground="#89D9FF" FontWeight="SemiBold" Text="{Binding Title}" TextWrapping="Wrap" />
-                                                                <TextBlock Margin="0,4,0,0" Foreground="#D8D8D8" Text="{Binding Detail}" TextWrapping="Wrap" />
+                                                                <TextBlock Style="{StaticResource PatternHeading}" Text="{Binding Title}" />
+                                                                <Border Margin="0,8,0,0" Padding="0,8,0,0" BorderThickness="0,1,0,0" BorderBrush="#505050">
+                                                                    <TextBlock FontSize="14" Foreground="#D8D8D8" Text="{Binding Detail}" TextWrapping="Wrap" />
+                                                                </Border>
                                                             </StackPanel>
                                                         </Border>
                                                     </DataTemplate>
                                                 </ItemsControl.ItemTemplate>
                                             </ItemsControl>
                                             <UniformGrid x:Name="PatternChartRow" Rows="1" Margin="0,8,-10,0">
-                                            <Border x:Name="WeekdayPatternPanel" Margin="0,0,10,12" Padding="12,10"
-                                                    Background="#252525" BorderBrush="#3A3A3A" BorderThickness="1" CornerRadius="4">
-                                                <StackPanel>
-                                                    <TextBlock Margin="0,0,0,4" FontWeight="SemiBold" Text="When you drive" />
-                                                    <TextBlock Margin="0,0,0,10" Foreground="#B8B8B8" Text="Time driven by weekday" TextWrapping="Wrap" />
+                                            <Border x:Name="WeekdayPatternPanel" Margin="0,0,10,12" Style="{StaticResource PatternCard}">
+                                                <DockPanel>
+                                                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,4" Style="{StaticResource PatternHeading}" Text="When you drive" />
+                                                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,10" Foreground="#B8B8B8" Text="Time driven by weekday" TextWrapping="Wrap" />
                                                     <ItemsControl ItemsSource="{Binding WeekdayBuckets}">
                                                         <ItemsControl.ItemsPanel>
                                                             <ItemsPanelTemplate>
@@ -282,24 +277,28 @@
                                                         </ItemsControl.ItemsPanel>
                                                         <ItemsControl.ItemTemplate>
                                                             <DataTemplate>
-                                                                <StackPanel Margin="3,0">
-                                                                    <ProgressBar Height="100" Width="18" Orientation="Vertical"
+                                                                <Grid Margin="3,0">
+                                                                    <Grid.RowDefinitions>
+                                                                        <RowDefinition Height="*" />
+                                                                        <RowDefinition Height="Auto" />
+                                                                        <RowDefinition Height="Auto" />
+                                                                    </Grid.RowDefinitions>
+                                                                    <ProgressBar MinHeight="100" Width="18" Orientation="Vertical"
                                                                                  Minimum="0" Maximum="1" Value="{Binding RelativeHeight}"
                                                                                  Foreground="#2CB7F0" Background="#333333"
                                                                                  ToolTip="{Binding TimeDrivenDisplay}" />
-                                                                    <TextBlock Margin="0,6,0,0" HorizontalAlignment="Center" Text="{Binding Label}" />
-                                                                    <TextBlock Margin="0,3,0,0" HorizontalAlignment="Center" Foreground="#B8B8B8"
+                                                                    <TextBlock Grid.Row="1" Margin="0,6,0,0" HorizontalAlignment="Center" Text="{Binding Label}" />
+                                                                    <TextBlock Grid.Row="2" Margin="0,3,0,0" HorizontalAlignment="Center" Foreground="#B8B8B8"
                                                                                FontSize="10" Text="{Binding TimeDrivenDisplay}" TextWrapping="Wrap" />
-                                                                </StackPanel>
+                                                                </Grid>
                                                             </DataTemplate>
                                                         </ItemsControl.ItemTemplate>
                                                     </ItemsControl>
-                                                </StackPanel>
+                                                </DockPanel>
                                             </Border>
-                                            <Border x:Name="DistancePatternPanel" Margin="0,0,10,12" Padding="12,10"
-                                                    Background="#252525" BorderBrush="#3A3A3A" BorderThickness="1" CornerRadius="4">
+                                            <Border x:Name="DistancePatternPanel" Margin="0,0,10,12" Style="{StaticResource PatternCard}">
                                                 <StackPanel>
-                                                    <TextBlock Margin="0,0,0,10" FontWeight="SemiBold" Text="Where your distance went" />
+                                                    <TextBlock Margin="0,0,0,10" Style="{StaticResource PatternHeading}" Text="Where your distance went" />
                                                     <WrapPanel>
                                                         <local:AffinityDonutChart Width="210" Height="210" Margin="0,0,24,12"
                                                                                   ItemsSource="{Binding TrackShares}" />
@@ -349,29 +348,41 @@
                                             </UniformGrid>
                                             <TextBlock Margin="0,0,0,8" FontWeight="SemiBold" Text="Compared with the previous period" TextWrapping="Wrap" />
                                             <UniformGrid x:Name="PatternComparisonRow" Rows="1" Margin="0,0,-10,0">
-                                                <Border Margin="0,0,10,10" Padding="12,10" Background="#252525" BorderBrush="#3A3A3A" BorderThickness="1" CornerRadius="4">
-                                                    <StackPanel>
-                                                        <TextBlock Foreground="#89D9FF" Text="Distance" />
-                                                        <TextBlock Margin="0,6,0,4" FontSize="20" FontWeight="Bold" Text="{Binding Comparison.CurrentDistanceDisplay}" TextWrapping="Wrap" />
-                                                        <TextBlock Foreground="#B8B8B8" Text="{Binding Comparison.DistanceChangeDisplay}" TextWrapping="Wrap" />
-                                                        <local:AffinitySparkline Height="46" Margin="0,10,0,0" Values="{Binding Comparison.DistanceTrendValues}" />
-                                                    </StackPanel>
+                                                <Border MinHeight="204" Margin="0,0,10,10" Style="{StaticResource PatternCard}">
+                                                    <DockPanel>
+                                                        <StackPanel DockPanel.Dock="Top">
+                                                            <TextBlock Style="{StaticResource PatternHeading}" Text="Distance" />
+                                                            <Viewbox Height="40" HorizontalAlignment="Left" StretchDirection="DownOnly">
+                                                                <TextBlock FontSize="28" FontWeight="Bold" Text="{Binding Comparison.CurrentDistanceDisplay}" />
+                                                            </Viewbox>
+                                                            <TextBlock Foreground="#D8D8D8" FontSize="14" Text="{Binding Comparison.DistanceChangeDisplay}" TextWrapping="Wrap" />
+                                                        </StackPanel>
+                                                        <local:AffinitySparkline Margin="0,10,0,0" MinHeight="92" Values="{Binding Comparison.DistanceTrendValues}" />
+                                                    </DockPanel>
                                                 </Border>
-                                                <Border Margin="0,0,10,10" Padding="12,10" Background="#252525" BorderBrush="#3A3A3A" BorderThickness="1" CornerRadius="4">
-                                                    <StackPanel>
-                                                        <TextBlock Foreground="#89D9FF" Text="Sessions" />
-                                                        <TextBlock Margin="0,6,0,4" FontSize="20" FontWeight="Bold" Text="{Binding Comparison.CurrentSessionCountDisplay}" TextWrapping="Wrap" />
-                                                        <TextBlock Foreground="#B8B8B8" Text="{Binding Comparison.SessionCountChangeDisplay}" TextWrapping="Wrap" />
-                                                        <local:AffinitySparkline Height="46" Margin="0,10,0,0" Values="{Binding Comparison.SessionCountTrendValues}" />
-                                                    </StackPanel>
+                                                <Border MinHeight="204" Margin="0,0,10,10" Style="{StaticResource PatternCard}">
+                                                    <DockPanel>
+                                                        <StackPanel DockPanel.Dock="Top">
+                                                            <TextBlock Style="{StaticResource PatternHeading}" Text="Sessions" />
+                                                            <Viewbox Height="40" HorizontalAlignment="Left" StretchDirection="DownOnly">
+                                                                <TextBlock FontSize="28" FontWeight="Bold" Text="{Binding Comparison.CurrentSessionCountDisplay}" />
+                                                            </Viewbox>
+                                                            <TextBlock Foreground="#D8D8D8" FontSize="14" Text="{Binding Comparison.SessionCountChangeDisplay}" TextWrapping="Wrap" />
+                                                        </StackPanel>
+                                                        <local:AffinitySparkline Margin="0,10,0,0" MinHeight="92" Values="{Binding Comparison.SessionCountTrendValues}" />
+                                                    </DockPanel>
                                                 </Border>
-                                                <Border Margin="0,0,10,10" Padding="12,10" Background="#252525" BorderBrush="#3A3A3A" BorderThickness="1" CornerRadius="4">
-                                                    <StackPanel>
-                                                        <TextBlock Foreground="#89D9FF" Text="Median session duration" />
-                                                        <TextBlock Margin="0,6,0,4" FontSize="20" FontWeight="Bold" Text="{Binding Comparison.CurrentMedianDurationDisplay}" TextWrapping="Wrap" />
-                                                        <TextBlock Foreground="#B8B8B8" Text="{Binding Comparison.MedianDurationChangeDisplay}" TextWrapping="Wrap" />
-                                                        <local:AffinitySparkline Height="46" Margin="0,10,0,0" Values="{Binding Comparison.MedianDurationTrendValues}" />
-                                                    </StackPanel>
+                                                <Border MinHeight="204" Margin="0,0,10,10" Style="{StaticResource PatternCard}">
+                                                    <DockPanel>
+                                                        <StackPanel DockPanel.Dock="Top">
+                                                            <TextBlock Style="{StaticResource PatternHeading}" Text="Median session duration" />
+                                                            <Viewbox Height="40" HorizontalAlignment="Left" StretchDirection="DownOnly">
+                                                                <TextBlock FontSize="28" FontWeight="Bold" Text="{Binding Comparison.CurrentMedianDurationDisplay}" />
+                                                            </Viewbox>
+                                                            <TextBlock Foreground="#D8D8D8" FontSize="14" Text="{Binding Comparison.MedianDurationChangeDisplay}" TextWrapping="Wrap" />
+                                                        </StackPanel>
+                                                        <local:AffinitySparkline Margin="0,10,0,0" MinHeight="92" Values="{Binding Comparison.MedianDurationTrendValues}" />
+                                                    </DockPanel>
                                                 </Border>
                                             </UniformGrid>
                                         </StackPanel>
@@ -476,81 +487,32 @@
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
 
-                        <Border Grid.Row="0" Grid.ColumnSpan="3" Padding="16,14" Background="#252525"
-                                BorderBrush="#2CB7F0" BorderThickness="1" CornerRadius="6">
-                            <StackPanel>
-                                <TextBlock Foreground="#89D9FF" FontWeight="SemiBold" Text="All-time game total" />
-                                <TextBlock Margin="0,4,0,0" FontSize="14" Text="{Binding GameName}" TextWrapping="Wrap" />
-                                <WrapPanel Margin="0,8,0,0">
-                                    <TextBlock FontSize="24" FontWeight="Bold" Text="{Binding TotalDistanceDisplay, StringFormat=F2}" />
-                                    <TextBlock Margin="6,0,16,0" VerticalAlignment="Bottom" FontSize="13"
-                                               Text="{Binding DataContext.DistanceUnitLabel, ElementName=Root}" />
-                                    <TextBlock VerticalAlignment="Bottom" FontSize="18" Foreground="#D8D8D8"
-                                               Text="{Binding TotalUsedTimeDisplay, StringFormat=Time driven: {0}}" TextWrapping="Wrap" />
-                                </WrapPanel>
-                            </StackPanel>
-                        </Border>
+                        <ContentPresenter Grid.Row="0" Grid.ColumnSpan="3" Tag="ALL TIME"
+                                          Content="{Binding}" ContentTemplate="{StaticResource GameBanner}" />
 
-                        <Grid Grid.Row="2"
-                              Grid.ColumnSpan="3">
+                        <Grid Grid.Row="2" Grid.ColumnSpan="3">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="148" />
-                                <ColumnDefinition Width="16" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="16" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
 
-                            <Image Grid.Column="0"
-                                   Width="132"
-                                   Height="84"
-                                   HorizontalAlignment="Center"
-                                   VerticalAlignment="Center"
-                                   Source="{Binding GameLogo}"
-                                   Stretch="Uniform">
-                                <Image.Style>
-                                    <Style TargetType="Image">
-                                        <Setter Property="Visibility" Value="Visible" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding HasGameLogo}" Value="False">
-                                                <Setter Property="Visibility" Value="Collapsed" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Image.Style>
-                            </Image>
-
-                            <Border Grid.Column="2"
-                                    Padding="16,14"
-                                    Background="#252525"
-                                    BorderBrush="#2CB7F0"
-                                    BorderThickness="1"
-                                    CornerRadius="6">
-                                <StackPanel>
-                                    <TextBlock Foreground="#89D9FF"
-                                               FontSize="12"
-                                               FontWeight="SemiBold"
-                                               Text="Top track by distance" />
-                                    <TextBlock Margin="0,8,0,0"
-                                               FontSize="24"
-                                               FontWeight="Bold"
-                                               Text="{Binding TopTrackSummary.TrackDisplayName, FallbackValue={x:Static sys:String.Empty}, TargetNullValue={x:Static sys:String.Empty}}">
-                                        <TextBlock.Style>
-                                            <Style TargetType="TextBlock">
-                                                <Setter Property="Visibility" Value="Visible" />
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding HasTopTrackSummary}" Value="False">
-                                                        <Setter Property="Visibility" Value="Collapsed" />
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </TextBlock.Style>
-                                    </TextBlock>
-                                    <TextBlock Margin="0,8,0,0"
-                                               FontSize="18"
-                                               FontWeight="SemiBold"
-                                               Foreground="#D8D8D8"
-                                               Text="{Binding TopTrackEmptyStateText}">
+                            <Border Grid.Column="0" Style="{StaticResource HighlightCard}">
+                                <Grid MinHeight="76">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="2*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Margin="4,0,8,0" VerticalAlignment="Center">
+                                        <TextBlock Foreground="#89D9FF" FontSize="14" FontWeight="SemiBold"
+                                                   Text="Top track by distance" TextWrapping="Wrap" />
+                                        <TextBlock Margin="0,4,0,0" FontSize="19" FontWeight="SemiBold" TextWrapping="Wrap"
+                                                   Text="{Binding TopTrackSummary.TrackDisplayName, FallbackValue={x:Static sys:String.Empty}, TargetNullValue={x:Static sys:String.Empty}}" />
+                                    </StackPanel>
+                                    <ContentPresenter Grid.Column="1" Content="{Binding TopTrackSummary}"
+                                                      Style="{StaticResource HighlightPresenter}" />
+                                    <TextBlock Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center"
+                                               FontSize="18" Foreground="#D8D8D8" Text="{Binding TopTrackEmptyStateText}">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock">
                                                 <Setter Property="Visibility" Value="Collapsed" />
@@ -562,78 +524,25 @@
                                             </Style>
                                         </TextBlock.Style>
                                     </TextBlock>
-                                    <StackPanel Margin="0,10,0,0"
-                                                Orientation="Horizontal">
-                                        <StackPanel.Style>
-                                            <Style TargetType="StackPanel">
-                                                <Setter Property="Visibility" Value="Visible" />
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding HasTopTrackSummary}" Value="False">
-                                                        <Setter Property="Visibility" Value="Collapsed" />
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </StackPanel.Style>
-                                        <TextBlock VerticalAlignment="Bottom"
-                                                   FontSize="22"
-                                                   FontWeight="Bold"
-                                                   Text="{Binding TopTrackSummary.DistanceDisplay, StringFormat=F2, FallbackValue={x:Static sys:String.Empty}, TargetNullValue={x:Static sys:String.Empty}}" />
-                                        <TextBlock Margin="6,0,0,0"
-                                                   VerticalAlignment="Bottom"
-                                                   FontSize="13"
-                                                   FontWeight="SemiBold"
-                                                   Text="{Binding DataContext.DistanceUnitLabel, ElementName=Root}" />
-                                    </StackPanel>
-                                    <TextBlock Margin="0,6,0,0"
-                                               FontSize="22"
-                                               FontWeight="Bold"
-                                               Foreground="#D8D8D8"
-                                               Text="{Binding TopTrackSummary.UsedTimeDisplay, StringFormat=Time driven: {0}, FallbackValue={x:Static sys:String.Empty}, TargetNullValue={x:Static sys:String.Empty}}">
-                                        <TextBlock.Style>
-                                            <Style TargetType="TextBlock">
-                                                <Setter Property="Visibility" Value="Visible" />
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding HasTopTrackSummary}" Value="False">
-                                                        <Setter Property="Visibility" Value="Collapsed" />
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </TextBlock.Style>
-                                    </TextBlock>
-                                </StackPanel>
+                                </Grid>
                             </Border>
 
-                            <Border Grid.Column="4"
-                                    Padding="16,14"
-                                    Background="#252525"
-                                    BorderBrush="#2CB7F0"
-                                    BorderThickness="1"
-                                    CornerRadius="6">
-                                <StackPanel>
-                                    <TextBlock Foreground="#89D9FF"
-                                               FontSize="12"
-                                               FontWeight="SemiBold"
-                                               Text="Top car by distance" />
-                                    <TextBlock Margin="0,8,0,0"
-                                               FontSize="24"
-                                               FontWeight="Bold"
-                                               Text="{Binding TopCarSummary.CarModel, FallbackValue={x:Static sys:String.Empty}, TargetNullValue={x:Static sys:String.Empty}}">
-                                        <TextBlock.Style>
-                                            <Style TargetType="TextBlock">
-                                                <Setter Property="Visibility" Value="Visible" />
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding HasTopCarSummary}" Value="False">
-                                                        <Setter Property="Visibility" Value="Collapsed" />
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </TextBlock.Style>
-                                    </TextBlock>
-                                    <TextBlock Margin="0,8,0,0"
-                                               FontSize="18"
-                                               FontWeight="SemiBold"
-                                               Foreground="#D8D8D8"
-                                               Text="{Binding TopCarEmptyStateText}">
+                            <Border Grid.Column="2" Style="{StaticResource HighlightCard}">
+                                <Grid MinHeight="76">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="2*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Margin="4,0,8,0" VerticalAlignment="Center">
+                                        <TextBlock Foreground="#89D9FF" FontSize="14" FontWeight="SemiBold"
+                                                   Text="Top car by distance" TextWrapping="Wrap" />
+                                        <TextBlock Margin="0,4,0,0" FontSize="19" FontWeight="SemiBold" TextWrapping="Wrap"
+                                                   Text="{Binding TopCarSummary.CarModel, FallbackValue={x:Static sys:String.Empty}, TargetNullValue={x:Static sys:String.Empty}}" />
+                                    </StackPanel>
+                                    <ContentPresenter Grid.Column="1" Content="{Binding TopCarSummary}"
+                                                      Style="{StaticResource HighlightPresenter}" />
+                                    <TextBlock Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center"
+                                               FontSize="18" Foreground="#D8D8D8" Text="{Binding TopCarEmptyStateText}">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock">
                                                 <Setter Property="Visibility" Value="Collapsed" />
@@ -645,45 +554,7 @@
                                             </Style>
                                         </TextBlock.Style>
                                     </TextBlock>
-                                    <StackPanel Margin="0,10,0,0"
-                                                Orientation="Horizontal">
-                                        <StackPanel.Style>
-                                            <Style TargetType="StackPanel">
-                                                <Setter Property="Visibility" Value="Visible" />
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding HasTopCarSummary}" Value="False">
-                                                        <Setter Property="Visibility" Value="Collapsed" />
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </StackPanel.Style>
-                                        <TextBlock VerticalAlignment="Bottom"
-                                                   FontSize="22"
-                                                   FontWeight="Bold"
-                                                   Text="{Binding TopCarSummary.DistanceDisplay, StringFormat=F2, FallbackValue={x:Static sys:String.Empty}, TargetNullValue={x:Static sys:String.Empty}}" />
-                                        <TextBlock Margin="6,0,0,0"
-                                                   VerticalAlignment="Bottom"
-                                                   FontSize="13"
-                                                   FontWeight="SemiBold"
-                                                   Text="{Binding DataContext.DistanceUnitLabel, ElementName=Root}" />
-                                    </StackPanel>
-                                    <TextBlock Margin="0,6,0,0"
-                                               FontSize="22"
-                                               FontWeight="Bold"
-                                               Foreground="#D8D8D8"
-                                               Text="{Binding TopCarSummary.UsedTimeDisplay, StringFormat=Time driven: {0}, FallbackValue={x:Static sys:String.Empty}, TargetNullValue={x:Static sys:String.Empty}}">
-                                        <TextBlock.Style>
-                                            <Style TargetType="TextBlock">
-                                                <Setter Property="Visibility" Value="Visible" />
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding HasTopCarSummary}" Value="False">
-                                                        <Setter Property="Visibility" Value="Collapsed" />
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </TextBlock.Style>
-                                    </TextBlock>
-                                </StackPanel>
+                                </Grid>
                             </Border>
                         </Grid>
 

@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Affinity for SimHub</title>
-    <meta name="description" content="Affinity is a SimHub plugin that tracks cumulative driving distance and driving time across your racing sims.">
+    <meta name="description" content="Track distance and driving time across nine racing sims. Explore your cars and circuits in Affinity for SimHub with screenshots and a step-by-step guide.">
     <link rel="icon" type="image/png" href="assets/affinity-icon-24.png">
     <link rel="stylesheet" href="styles.css">
 </head>
@@ -17,8 +17,8 @@
                     <span>Affinity</span>
                 </a>
                 <div class="nav-links">
-                    <a href="#features">Features</a>
                     <a href="#screenshots">Screenshots</a>
+                    <a href="#features">Features</a>
                     <a href="#supported-games">Supported Games</a>
                     <a href="#install">Install</a>
                 </div>
@@ -27,83 +27,113 @@
             <section class="hero-grid" id="top">
                 <div class="hero-copy">
                     <p class="eyebrow">SimHub plugin</p>
-                    <h1>See what you have actually driven over time.</h1>
+                    <h1>Your driving history, by car and track.</h1>
                     <p class="lede">
-                        Affinity tracks cumulative distance and driving time across multiple racing sims,
-                        then turns your long-term seat time into clean, browsable SimHub summaries.
+                        Affinity tracks distance and driving time across nine racing sims.
+                        Pick a circuit to see which cars you drove there, or choose a car to see where you drove it.
                     </p>
                     <div class="cta-row">
                         <a class="button button-primary" href="https://github.com/mnapoleon/AffinitySimHub/releases/latest">Download Latest Release</a>
                         <a class="button button-secondary" href="https://github.com/mnapoleon/AffinitySimHub">View on GitHub</a>
                         <a class="button button-secondary" href="https://www.buymeacoffee.com/mnapoleon">Support Affinity</a>
                     </div>
-                    <ul class="hero-points">
-                        <li>Persistent totals by game, car, and track</li>
-                        <li>Cross-game highlights, live status, and per-game totals</li>
-                        <li>Driving Patterns charts and comparisons across recent sessions</li>
-                        <li>Search, sort, period, and cross-filter controls for cars and tracks</li>
-                        <li>Optional per-game telemetry debug logging for investigation work</li>
-                    </ul>
+                    <a class="text-link" href="#screenshots">Explore the screenshots ↓</a>
                 </div>
 
-                <div class="hero-visual" aria-label="Affinity UI preview">
-                    <div class="panel panel-primary">
-                        <p class="panel-label">Featured summary</p>
-                        <h2>Most distance driven</h2>
-                        <div class="metric-line">
-                            <strong>Assetto Corsa</strong>
-                            <span>1,284.42 km</span>
-                        </div>
-                        <p class="subtle">Time driven: 31h 14m</p>
+                <aside class="hero-visual" aria-label="Sample iRacing history">
+                    <div class="preview-meta">
+                        <span>iRacing · Last 30 days</span>
+                        <span>Sample data</span>
                     </div>
-
-                    <div class="panel-row">
-                        <div class="panel">
-                            <p class="panel-label">Top track</p>
-                            <h3>Spa-Francorchamps</h3>
-                            <p>RaceRoom</p>
-                            <span>412.18 km</span>
+                    <div class="preview-track">
+                        <div>
+                            <h2>Spa <span>Grand Prix</span></h2>
+                            <p>648 km of 2,447 km</p>
                         </div>
-                        <div class="panel">
-                            <p class="panel-label">Top car</p>
-                            <h3>Porsche 992 GT3 R</h3>
-                            <p>Automobilista 2</p>
-                            <span>287.66 km</span>
-                        </div>
+                        <div class="share-ring"><strong>26%</strong>of distance</div>
                     </div>
-
-                    <div class="table-card">
-                        <div class="table-header">
-                            <span>Game totals</span>
-                            <span>All-time</span>
-                        </div>
-                        <div class="table-row">
-                            <span>iRacing</span>
-                            <span>204.35 km</span>
-                        </div>
-                        <div class="table-row">
-                            <span>Assetto Corsa EVO</span>
-                            <span>158.82 km</span>
-                        </div>
-                        <div class="table-row">
-                            <span>rFactor 2</span>
-                            <span>95.11 km</span>
-                        </div>
-                    </div>
-                </div>
+                    <h3>Cars driven here</h3>
+                    <ol class="car-ranking">
+                        <li style="--bar: 100%">Porsche 911 GT3 R <span>312 km</span></li>
+                        <li style="--bar: 53%">BMW M4 GT3 <span>165 km</span></li>
+                        <li style="--bar: 31%">Porsche 963 GTP <span>96 km</span></li>
+                        <li style="--bar: 24%">Ferrari 296 GT3 <span>75 km</span></li>
+                    </ol>
+                </aside>
             </section>
         </header>
 
         <main>
+            <section class="section" id="screenshots">
+                <div class="section-heading">
+                    <p class="eyebrow">Screenshots</p>
+                    <h2>Explore a month of driving</h2>
+                    <p>Switch views to follow the same sample sessions from a single circuit to all three sims. Select a screenshot to open it at full size.</p>
+                </div>
+                <div class="gallery" role="group" aria-label="Plugin screenshots">
+                    <input type="radio" name="view" id="tracks" checked>
+                    <label for="tracks">Tracks</label>
+                    <input type="radio" name="view" id="cars">
+                    <label for="cars">Cars</label>
+                    <input type="radio" name="view" id="overview">
+                    <label for="overview">Overview</label>
+                    <input type="radio" name="view" id="settings">
+                    <label for="settings">Settings</label>
+
+                    <figure class="shot-card tracks">
+                        <figcaption>
+                            <h3>Which car did I drive most at Spa?</h3>
+                            In the iRacing tab, set <strong>Period</strong> to <strong>Last 30 days</strong> and rank by <strong>Distance</strong>.
+                            Under <strong>Tracks</strong>, select Spa’s Grand Prix layout. The ring shows its share of iRacing distance (26%).
+                            The Porsche leads the four cars at Spa with 312 km.
+                        </figcaption>
+                        <a href="assets/screenshots/game-tracks.png">
+                            <img src="assets/screenshots/game-tracks.png" width="1140" height="810" alt="Tracks view with Spa selected and four cars ranked by distance in iRacing" loading="lazy">
+                        </a>
+                    </figure>
+                    <figure class="shot-card cars">
+                        <figcaption>
+                            <h3>Where did I spend the most time in the Porsche?</h3>
+                            Switch to <strong>Cars</strong>, rank by <strong>Time driven</strong> and select the Porsche 911 GT3 R.
+                            It accounts for 29% of iRacing time over the same 30 days. Spa leads its five tracks with 1 hour and 49 minutes.
+                        </figcaption>
+                        <a href="assets/screenshots/game-cars.png">
+                            <img src="assets/screenshots/game-cars.png" width="1140" height="810" alt="Cars view with the Porsche 911 GT3 R selected and five tracks ranked by driving time" loading="lazy">
+                        </a>
+                    </figure>
+                    <figure class="shot-card overview">
+                        <figcaption>
+                            <h3>How does Spa compare across all my sims?</h3>
+                            Open the <strong>Affinity</strong> tab and set the <strong>Driving patterns</strong> range to <strong>Last 30 days</strong>.
+                            Spa’s 648 km now count toward 3,290 km across all three games. That puts its share at 19.7%.
+                        </figcaption>
+                        <a href="assets/screenshots/overview.png">
+                            <img src="assets/screenshots/overview.png" width="1280" height="1330" alt="Affinity overview with all-time leaders, weekday driving time, track shares and comparisons with the previous period" loading="lazy">
+                        </a>
+                    </figure>
+                    <figure class="shot-card settings">
+                        <figcaption>
+                            <h3>How do I switch to miles?</h3>
+                            Open <strong>Settings</strong>, check <strong>Display miles</strong> and select <strong>Save</strong>.
+                            To troubleshoot a specific sim, enable <strong>Write telemetry debug log</strong> and choose which games to log.
+                        </figcaption>
+                        <a href="assets/screenshots/settings-tab-v2.png">
+                            <img src="assets/screenshots/settings-tab-v2.png" alt="SimHub Settings tab with distance units, database location and individual game logging switches" loading="lazy">
+                        </a>
+                    </figure>
+                </div>
+                <a class="text-link" href="https://github.com/mnapoleon/AffinitySimHub#game-explorer">Read the Game Explorer guide →</a>
+            </section>
+
             <section class="section" id="features">
                 <div class="section-heading">
                     <p class="eyebrow">Why use it</p>
-                    <h2>Built for long-term seat time, not one-off sessions.</h2>
+                    <h2>Compare games, cars and circuits</h2>
                 </div>
                 <div class="feature-grid">
                     <article class="feature-card">
                         <h3>Cumulative history</h3>
-                        <p>Keep long-lived distance and time totals across your sims so you can answer where you spend your real driving time.</p>
+                        <p>Each game’s banner keeps your lifetime distance, driving time and track and car counts in view while you explore a shorter period.</p>
                     </article>
                     <article class="feature-card">
                         <h3>Driving Patterns</h3>
@@ -114,8 +144,8 @@
                         <p>See how distance, completed sessions, and median session duration compare with the previous period.</p>
                     </article>
                     <article class="feature-card">
-                        <h3>Per-game drilldowns</h3>
-                        <p>See each game's all-time totals, then search and cross-filter cars and tracks by period, sort order, and result limit. Track tables separate circuit names and layouts.</p>
+                        <h3>Game Explorer</h3>
+                        <p>Search tracks or cars, then choose an entry to see its breakdown. Rank by distance, time driven or most recent drive. Top 5 and Top 10 keep the full period totals.</p>
                     </article>
                     <article class="feature-card">
                         <h3>Cross-game highlights</h3>
@@ -127,30 +157,6 @@
                     </article>
                 </div>
                 <p class="feature-note">Driving Patterns needs at least five completed, non-legacy sessions in the selected range. Comparisons need at least three in the previous period. Imported legacy totals remain in your cumulative history.</p>
-            </section>
-
-            <section class="section" id="screenshots">
-                <div class="section-heading">
-                    <p class="eyebrow">Screenshots</p>
-                    <h2>Inside the plugin</h2>
-                    <p>
-                        See the overview and per-game breakdowns inside SimHub. These examples show real driving history.
-                    </p>
-                </div>
-                <div class="screenshot-grid">
-                    <figure class="shot-card">
-                        <div class="shot-crop"><img class="shot-image" src="assets/screenshots/driving-patterns.png" alt="Affinity overview with top game, track and car, driving pattern observations, charts, and period comparisons" loading="lazy"></div>
-                        <figcaption>The overview combines all-time highlights with Driving Patterns: observations, weekday and track-share charts, and comparisons with the previous period.</figcaption>
-                    </figure>
-                    <figure class="shot-card">
-                        <div class="shot-crop"><img class="shot-image" src="assets/screenshots/game-breakdown.png" alt="RaceRoom game tab showing all-time totals, top track and car, and searchable circuit and car tables" loading="lazy"></div>
-                        <figcaption>Game tabs show all-time totals and top picks, with searchable track and car tables, separate circuit and layout columns, and controls for focused breakdowns.</figcaption>
-                    </figure>
-                    <figure class="shot-card">
-                        <div class="shot-crop shot-crop-settings"><img class="shot-image" src="assets/screenshots/settings-tab-v2.png" alt="Affinity settings tab showing distance units and telemetry debug logging options" loading="lazy"></div>
-                        <figcaption>The settings tab covers distance units plus per-game telemetry debug logging controls for investigating simulator-specific behavior.</figcaption>
-                    </figure>
-                </div>
             </section>
 
             <section class="section" id="supported-games">
@@ -199,7 +205,7 @@
         </main>
 
         <footer class="footer">
-            <p>Affinity is an open-source SimHub plugin for long-term driving history and telemetry-aware cumulative tracking.</p>
+            <p>Affinity is an open-source driving history plugin for SimHub.</p>
             <div class="support-widget">
                 <script type="text/javascript" src="https://cdnjs.buymeacoffee.com/1.0.0/button.prod.min.js" data-name="bmc-button" data-slug="mnapoleon" data-color="#5F7FFF" data-emoji=""  data-font="Cookie" data-text="Buy me a coffee" data-outline-color="#000000" data-font-color="#ffffff" data-coffee-color="#FFDD00" ></script>
             </div>

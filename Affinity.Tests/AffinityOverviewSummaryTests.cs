@@ -12,14 +12,69 @@ namespace Affinity.Tests
     public class AffinityOverviewSummaryTests
     {
         [TestMethod]
+        public void Explorer_RanksByPeriodSharesAndKeepsTheSelectedGameDuringRefresh()
+        {
+            var plugin = new AffinityPlugin();
+            var tab = plugin.TopLevelTabs.OfType<AffinityOverviewTab>().Single();
+            plugin.SelectedTopLevelTab = tab;
+            var rows = new[]
+            {
+                new DistanceSummary { GameName = "iRacing", TrackNameWithConfig = "Spa", CarModel = "BMW", TotalDistanceKm = 40, UsedTime = 10 },
+                new DistanceSummary { GameName = "iRacing", TrackNameWithConfig = "Imola", CarModel = "GT3", CarDisplayName = "Porsche", TotalDistanceKm = 20, UsedTime = 20 },
+                new DistanceSummary { GameName = "Assetto Corsa", TrackNameWithConfig = "Monza", CarModel = "Lotus", TotalDistanceKm = 40, UsedTime = 90 }
+            };
+            var snapshot = AffinitySummaryBuilder.BuildSnapshot(rows, false, null);
+            InvokeApplySummarySnapshot(plugin, snapshot, null);
+            Assert.AreEqual("iRacing", tab.SelectedGameName);
+            Assert.AreEqual(60d, tab.SharePercent.Value, 0.001);
+            Assert.AreEqual("Spa · BMW", tab.Combinations.First().Label);
+            Assert.AreEqual(2.0 / 3, tab.Combinations.First().BarFraction, 0.001);
+            tab.SelectedSortModeKey = GameDistanceTab.SortByTimeDriven;
+            Assert.AreEqual("Assetto Corsa", tab.Games.First().GameName);
+            Assert.AreEqual(25d, tab.SharePercent.Value, 0.001);
+            Assert.AreEqual("Imola · Porsche", tab.Combinations.First().Label);
+            tab.SelectedGameName = "Assetto Corsa";
+            InvokeApplySummarySnapshot(plugin, AffinitySummaryBuilder.BuildSnapshot(rows, false, null), null);
+            Assert.AreSame(tab, plugin.SelectedTopLevelTab);
+            Assert.AreEqual("Assetto Corsa", tab.SelectedGameName);
+            Assert.AreEqual(75d, tab.SharePercent.Value, 0.001);
+            InvokeApplySummarySnapshot(plugin, null, null);
+            Assert.IsNull(tab.SelectedGameName);
+            Assert.IsNull(tab.SharePercent);
+            Assert.AreEqual(0, tab.Combinations.Count);
+        }
+
+        [TestMethod]
+        public void Explorer_PeriodUsesStoredRowsWithoutChangingTheIndividualTabs()
+        {
+            WithRepository((plugin, repository) =>
+            {
+                AddSession(repository, "old", DateTime.Now.AddDays(-40));
+                AddSession(repository, "recent", DateTime.Now.AddDays(-2));
+                var tab = plugin.TopLevelTabs.OfType<AffinityOverviewTab>().Single();
+                var rows = repository.GetGameDistanceSummaries();
+                var snapshot = AffinitySummaryBuilder.BuildSnapshot(rows, false, null);
+                InvokeApplySummarySnapshot(plugin, snapshot, null);
+                plugin.ApplyOverviewPeriod(GameDistanceTab.TimePeriodLast7Days);
+                Assert.AreEqual(1d, tab.SelectedGame.TotalDistanceDisplay);
+                Assert.AreEqual(2d, plugin.TotalDistanceDisplay);
+                Assert.AreEqual(GameDistanceTab.TimePeriodAllTime, plugin.GameTabs.Single().SelectedTimePeriodFilterKey);
+                InvokeApplySummarySnapshot(plugin, snapshot, null);
+                Assert.AreEqual(1d, tab.SelectedGame.TotalDistanceDisplay);
+                plugin.DisplayInMiles = true;
+                Assert.AreEqual(1 / 1.609344, tab.SelectedGame.TotalDistanceDisplay, 0.001);
+            });
+        }
+
+        [TestMethod]
         public void NewPlugin_InitializesOverviewAndPatternStateSafely()
         {
             var plugin = new AffinityPlugin();
             Assert.AreEqual("Top Overall", plugin.OverallTopSummarySection.Header);
-            Assert.AreEqual("Last30Days", GetProperty<string>(plugin, "SelectedPatternRangeKey"));
-            var options = GetProperty<IReadOnlyList<GameTabFilterOption>>(plugin, "PatternRangeOptions");
-            CollectionAssert.AreEqual(new[] { "Last30Days", "Last90Days", "ThisYear" }, options.Select(option => option.Key).ToArray());
-            CollectionAssert.AreEqual(new[] { "Last 30 days", "Last 90 days", "This year" }, options.Select(option => option.DisplayName).ToArray());
+            var overview = plugin.TopLevelTabs.OfType<AffinityOverviewTab>().Single();
+            Assert.AreEqual(GameDistanceTab.TimePeriodAllTime, overview.PeriodKey);
+            CollectionAssert.AreEquivalent(new[] { "AllTime", "ThisMonth", "LastMonth", "Last7Days", "Last30Days", "Last90Days", "ThisYear" },
+                overview.PeriodOptions.Select(option => option.Key).ToArray());
             AssertEmptySnapshot(GetProperty<AffinityPatternSnapshot>(plugin, "DrivingPatternSnapshot"));
         }
 
@@ -63,19 +118,35 @@ namespace Affinity.Tests
         }
 
         [TestMethod]
-        public void SelectedPatternRangeKey_NormalizesUnsupportedValuesWithoutRefreshingSnapshot()
+        public void OverviewPeriod_UpdatesExplorerAndPatternsTogetherAndKeepsAllTimeTrends()
         {
-            var plugin = new AffinityPlugin();
-            PropertyInfo property = typeof(AffinityPlugin).GetProperty("SelectedPatternRangeKey");
-            Assert.IsNotNull(property);
-            var initialSnapshot = GetProperty<AffinityPatternSnapshot>(plugin, "DrivingPatternSnapshot");
-            property.SetValue(plugin, "Last90Days");
-            Assert.AreEqual("Last90Days", property.GetValue(plugin));
-            Assert.AreSame(initialSnapshot, GetProperty<AffinityPatternSnapshot>(plugin, "DrivingPatternSnapshot"));
-            property.SetValue(plugin, "unsupported");
-            Assert.AreEqual("Last30Days", property.GetValue(plugin));
-            property.SetValue(plugin, null);
-            Assert.AreEqual("Last30Days", property.GetValue(plugin));
+            WithRepository((plugin, repository) =>
+            {
+                var now = DateTime.Now;
+                for (int i = 1; i <= 5; i++)
+                    AddSession(repository, "recent-" + i, now.AddDays(-i));
+                AddSession(repository, "older", now.AddDays(-60));
+                AddSession(repository, "oldest", now.AddDays(-150));
+                AddSession(repository, "legacy-import", now.AddDays(-180));
+                var tab = plugin.TopLevelTabs.OfType<AffinityOverviewTab>().Single();
+                var rows = repository.GetGameDistanceSummaries();
+                InvokeApplySummarySnapshot(plugin, AffinitySummaryBuilder.BuildSnapshot(rows, false, null), null);
+
+                plugin.ApplyOverviewPeriod("Last7Days");
+                Assert.AreEqual(5d, tab.PeriodDistance);
+                Assert.AreEqual(5, plugin.DrivingPatternSnapshot.Comparison.CurrentSessionCount);
+                plugin.ApplyOverviewPeriod("Last90Days");
+                Assert.AreEqual(6d, tab.PeriodDistance);
+                Assert.AreEqual(6, plugin.DrivingPatternSnapshot.Comparison.CurrentSessionCount);
+                plugin.ApplyOverviewPeriod("AllTime");
+                Assert.AreEqual(8d, tab.PeriodDistance);
+                var comparison = plugin.DrivingPatternSnapshot.Comparison;
+                Assert.AreEqual(7, comparison.CurrentSessionCount, "Imported legacy dates cannot establish driving patterns.");
+                Assert.IsFalse(comparison.HasComparison);
+                Assert.AreEqual(7, comparison.TrendBuckets.Sum(bucket => bucket.SessionCount));
+                Assert.AreEqual(1, comparison.TrendBuckets.First().SessionCount);
+                Assert.AreEqual(5, comparison.TrendBuckets.Last().SessionCount);
+            });
         }
 
         [TestMethod]
@@ -106,13 +177,12 @@ namespace Affinity.Tests
         {
             WithRepository((plugin, repository) =>
             {
-                typeof(AffinityPlugin).GetProperty("SelectedPatternRangeKey").SetValue(plugin, "ThisYear");
                 for (int day = 1; day <= 3; day++) AddSession(repository, "previous-" + day, new DateTime(2025, 1, day, 12, 0, 0, DateTimeKind.Local));
                 for (int day = 1; day <= 5; day++) AddSession(repository, "current-" + day, new DateTime(2026, 1, day, 12, 0, 0, DateTimeKind.Local));
                 AddSession(repository, "at-previous-end", new DateTime(2025, 7, 2, 12, 0, 0, DateTimeKind.Local));
                 AddSession(repository, "in-gap", new DateTime(2025, 12, 1, 12, 0, 0, DateTimeKind.Local));
 
-                AffinityPatternSnapshot snapshot = BuildPatternSnapshot(plugin, new DateTime(2026, 7, 2, 12, 0, 0, DateTimeKind.Local));
+                AffinityPatternSnapshot snapshot = BuildPatternSnapshot(plugin, new DateTime(2026, 7, 2, 12, 0, 0, DateTimeKind.Local), "ThisYear");
 
                 Assert.AreEqual(5, snapshot.Comparison.CurrentSessionCount);
                 Assert.IsTrue(snapshot.Comparison.HasComparison);
@@ -171,11 +241,9 @@ namespace Affinity.Tests
                 startedLocal.AddMinutes(10).ToUniversalTime(), 1000, 600);
         }
 
-        private static AffinityPatternSnapshot BuildPatternSnapshot(AffinityPlugin plugin, DateTime reference)
+        private static AffinityPatternSnapshot BuildPatternSnapshot(AffinityPlugin plugin, DateTime reference, string period = "Last30Days")
         {
-            MethodInfo method = typeof(AffinityPlugin).GetMethod("BuildPatternSnapshot", BindingFlags.Instance | BindingFlags.NonPublic);
-            Assert.IsNotNull(method);
-            return (AffinityPatternSnapshot)method.Invoke(plugin, new object[] { reference });
+            return plugin.BuildPatternSnapshot(period, reference);
         }
 
         [TestMethod]

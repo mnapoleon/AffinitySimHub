@@ -74,6 +74,7 @@ namespace Affinity
                     {
                         GameName = summary.GameName,
                         CarModel = summary.CarModel,
+                        CarDisplayName = summary.CarDisplayName,
                         TrackName = summary.TrackName,
                         TrackNameWithConfig = summary.TrackNameWithConfig,
                         TrackDisplayName = profile.GetTrackDisplayName(rawDisplay, trackDisplayContext),
@@ -152,7 +153,7 @@ namespace Affinity
                 .Select(carGroup => new CarDistanceSummary
                 {
                     GameName = carGroup.Key.GameName,
-                    CarModel = carGroup.Key.CarModel,
+                    CarModel = carGroup.First().CarDisplayName ?? carGroup.Key.CarModel,
                     DistanceKm = carGroup.Sum(summary => summary.TotalDistanceKm),
                     DistanceMiles = carGroup.Sum(summary => summary.TotalDistanceMiles),
                     DistanceDisplay = displayInMiles
@@ -212,9 +213,10 @@ namespace Affinity
                         {
                             GameName = gameEntry.Key,
                             CarModel = carEntry.Key,
+                            CarDisplayName = carEntry.Value.CarDisplayName,
                             TrackName = track.TrackName,
                             TrackNameWithConfig = track.TrackNameWithConfig,
-                            TrackDisplayName = track.TrackNameWithConfig,
+                            TrackDisplayName = track.TrackDisplayName ?? track.TrackNameWithConfig,
                             TotalDistanceKm = track.TotalDistanceMeters / MetersPerKilometer,
                             TotalDistanceMiles = track.TotalDistanceMeters / MetersPerMile,
                             UsedTime = track.UsedTime,
@@ -258,6 +260,7 @@ namespace Affinity
                 {
                     GameName = carGroup.First().GameName,
                     CarModel = carGroup.Key,
+                    CarDisplayName = carGroup.First().CarDisplayName,
                     DistanceKm = carGroup.Sum(summary => summary.TotalDistanceKm),
                     DistanceMiles = carGroup.Sum(summary => summary.TotalDistanceMiles),
                     DistanceDisplay = displayInMiles
@@ -301,7 +304,7 @@ namespace Affinity
             };
         }
 
-        private static string FormatUsedTime(double usedTimeSeconds)
+        internal static string FormatUsedTime(double usedTimeSeconds)
         {
             TimeSpan duration = TimeSpan.FromSeconds(System.Math.Max(0.0, usedTimeSeconds));
             int totalHours = (int)duration.TotalHours;

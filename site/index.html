@@ -27,10 +27,10 @@
             <section class="hero-grid" id="top">
                 <div class="hero-copy">
                     <p class="eyebrow">SimHub plugin</p>
-                    <h1>Your driving history, by car and track.</h1>
+                    <h1>Your driving history by sim, car and track.</h1>
                     <p class="lede">
                         Affinity tracks distance and driving time across nine racing sims.
-                        Pick a circuit to see which cars you drove there, or choose a car to see where you drove it.
+                        See which sim took up most of your time, then pick a circuit to find out which cars you drove there.
                     </p>
                     <div class="cta-row">
                         <a class="button button-primary" href="https://github.com/mnapoleon/AffinitySimHub/releases/latest">Download Latest Release</a>
@@ -68,18 +68,30 @@
                 <div class="section-heading">
                     <p class="eyebrow">Screenshots</p>
                     <h2>Explore a month of driving</h2>
-                    <p>Switch views to follow the same sample sessions from a single circuit to all three sims. Select a screenshot to open it at full size.</p>
+                    <p>Follow 3,290 km of sample drives across three sims, down to a single car at Spa. Select a screenshot to open it at full size.</p>
                 </div>
                 <div class="gallery" role="group" aria-label="Plugin screenshots">
-                    <input type="radio" name="view" id="tracks" checked>
+                    <input type="radio" name="view" id="overview" checked>
+                    <label for="overview">Games</label>
+                    <input type="radio" name="view" id="tracks">
                     <label for="tracks">Tracks</label>
                     <input type="radio" name="view" id="cars">
                     <label for="cars">Cars</label>
-                    <input type="radio" name="view" id="overview">
-                    <label for="overview">Overview</label>
+                    <input type="radio" name="view" id="patterns">
+                    <label for="patterns">Patterns</label>
                     <input type="radio" name="view" id="settings">
                     <label for="settings">Settings</label>
 
+                    <figure class="shot-card overview">
+                        <figcaption>
+                            <h3>Which sim did I drive the most?</h3>
+                            On the <strong>Affinity</strong> tab, choose <strong>Last 30 days</strong> and rank by <strong>Distance</strong>.
+                            Select iRacing to see its share of the total (74%) and its leading combination, the Porsche 911 GT3 R at Spa.
+                        </figcaption>
+                        <a href="assets/screenshots/overview.png">
+                            <img src="assets/screenshots/overview.png" width="1140" height="893" alt="Affinity ranks three games by distance. iRacing leads with 2,447 km, including 312 km in the Porsche at Spa." loading="lazy">
+                        </a>
+                    </figure>
                     <figure class="shot-card tracks">
                         <figcaption>
                             <h3>Which car did I drive most at Spa?</h3>
@@ -101,28 +113,29 @@
                             <img src="assets/screenshots/game-cars.png" width="1140" height="810" alt="Cars view with the Porsche 911 GT3 R selected and five tracks ranked by driving time" loading="lazy">
                         </a>
                     </figure>
-                    <figure class="shot-card overview">
+                    <figure class="shot-card patterns">
                         <figcaption>
                             <h3>How does Spa compare across all my sims?</h3>
-                            Open the <strong>Affinity</strong> tab and set the <strong>Driving patterns</strong> range to <strong>Last 30 days</strong>.
-                            Spa’s 648 km now count toward 3,290 km across all three games. That puts its share at 19.7%.
+                            Back on <strong>Affinity</strong>, select <strong>Track share</strong> under <strong>Driving patterns</strong>.
+                            It uses the same 30 days as the game ranking. Spa’s 648 km account for 19.7% of the distance across all three sims.
                         </figcaption>
-                        <a href="assets/screenshots/overview.png">
-                            <img src="assets/screenshots/overview.png" width="1280" height="1330" alt="Affinity overview with all-time leaders, weekday driving time, track shares and comparisons with the previous period" loading="lazy">
+                        <a href="assets/screenshots/driving-patterns.png">
+                            <img src="assets/screenshots/driving-patterns.png" width="1140" height="877" alt="Spa leads the track chart, Tuesday accounts for 24% of driving time, and 32 sessions are compared with the previous 30 days." loading="lazy">
                         </a>
                     </figure>
                     <figure class="shot-card settings">
                         <figcaption>
                             <h3>How do I switch to miles?</h3>
-                            Open <strong>Settings</strong>, check <strong>Display miles</strong> and select <strong>Save</strong>.
-                            To troubleshoot a specific sim, enable <strong>Write telemetry debug log</strong> and choose which games to log.
+                            In <strong>Settings</strong>, choose <strong>Miles</strong> to update distances immediately.
+                            To troubleshoot one sim, turn on <strong>Log telemetry</strong> and select it under <strong>Per-game logging</strong>.
+                            Select <strong>Save</strong> to keep your choices.
                         </figcaption>
                         <a href="assets/screenshots/settings-tab-v2.png">
-                            <img src="assets/screenshots/settings-tab-v2.png" alt="SimHub Settings tab with distance units, database location and individual game logging switches" loading="lazy">
+                            <img src="assets/screenshots/settings-tab-v2.png" width="1140" height="426" alt="Settings with Miles selected and telemetry logging enabled only for iRacing" loading="lazy">
                         </a>
                     </figure>
                 </div>
-                <a class="text-link" href="https://github.com/mnapoleon/AffinitySimHub#game-explorer">Read the Game Explorer guide →</a>
+                <a class="text-link" href="https://github.com/mnapoleon/AffinitySimHub#affinity-game-explorer">Read the full walkthrough →</a>
             </section>
 
             <section class="section" id="features">
@@ -132,24 +145,24 @@
                 </div>
                 <div class="feature-grid">
                     <article class="feature-card">
-                        <h3>Cumulative history</h3>
-                        <p>Each game’s banner keeps your lifetime distance, driving time and track and car counts in view while you explore a shorter period.</p>
+                        <h3>Rank your sims</h3>
+                        <p>Rank games by distance or driving time. Select a game to see its share of the total and the tracks and cars you used together.</p>
                     </article>
                     <article class="feature-card">
                         <h3>Driving Patterns</h3>
-                        <p>Explore observations, weekday driving time, track share, and trends for the last 30 days, last 90 days, or this year.</p>
+                        <p>One Period selector controls the game ranking and the charts. Compare game shares, see your top tracks by distance and find your busiest day of the week.</p>
                     </article>
                     <article class="feature-card">
                         <h3>Compare your sessions</h3>
-                        <p>See how distance, completed sessions, and median session duration compare with the previous period.</p>
+                        <p>Compare distance, session count and median session length with the previous period. Choose All time to see trends from your first recorded session.</p>
                     </article>
                     <article class="feature-card">
-                        <h3>Game Explorer</h3>
-                        <p>Search tracks or cars, then choose an entry to see its breakdown. Rank by distance, time driven or most recent drive. Top 5 and Top 10 keep the full period totals.</p>
+                        <h3>Explore tracks and cars</h3>
+                        <p>Each game tab keeps its own filters. Search by track or car, rank by distance, time or last drive, and show the top five or ten without changing the totals.</p>
                     </article>
                     <article class="feature-card">
-                        <h3>Cross-game highlights</h3>
-                        <p>See your most-driven game, track, and car at a glance, alongside live tracking status and current-session distance.</p>
+                        <h3>Lifetime and live totals</h3>
+                        <p>All-time totals stay visible as you change periods. Check Live status for your current session distance and the total for that game, car and track.</p>
                     </article>
                     <article class="feature-card">
                         <h3>Made for your sims</h3>

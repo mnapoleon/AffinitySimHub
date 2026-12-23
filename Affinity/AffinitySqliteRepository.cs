@@ -266,6 +266,17 @@ WHERE g.normalized_name = @gameName
 
         public List<DistanceSummary> GetDistanceSummaries(DateTime? sessionDateStartUtc = null, DateTime? sessionDateEndUtc = null)
         {
+            return ReadDistanceSummaries(sessionDateStartUtc, sessionDateEndUtc, useRawKeys: false);
+        }
+
+        // Keep the public display-oriented API. Explorer needs stable keys and actual driving dates.
+        internal List<DistanceSummary> GetGameDistanceSummaries(DateTime? startUtc = null, DateTime? endUtc = null)
+        {
+            return ReadDistanceSummaries(startUtc, endUtc, useRawKeys: true);
+        }
+
+        private List<DistanceSummary> ReadDistanceSummaries(DateTime? sessionDateStartUtc, DateTime? sessionDateEndUtc, bool useRawKeys)
+        {
             var summaries = new List<DistanceSummary>();
 
             using (var command = _connection.CreateCommand())
@@ -278,7 +289,10 @@ SELECT
     COALESCE(NULLIF(t.display_name, ''), t.track_name_with_config),
     COALESCE(SUM(s.distance_meters), 0.0),
     COALESCE(SUM(s.time_driven_seconds), 0.0),
-    MAX(s.ended_utc)
+    MAX(s.ended_utc),
+    c.model_name,
+    t.track_name_with_config,
+    MAX(CASE WHEN s.session_uid NOT LIKE 'legacy-%' THEN s.ended_utc END)
 FROM sessions s
 INNER JOIN track_contexts tc ON tc.id = s.track_context_id
 INNER JOIN games g ON g.id = tc.game_id
@@ -286,7 +300,7 @@ INNER JOIN cars c ON c.id = tc.car_id
 INNER JOIN tracks t ON t.id = tc.track_id
 WHERE (@sessionDateStartUtc IS NULL OR s.started_utc >= @sessionDateStartUtc)
   AND (@sessionDateEndUtc IS NULL OR s.started_utc < @sessionDateEndUtc)
-GROUP BY g.name, COALESCE(NULLIF(c.display_name, ''), c.model_name), t.raw_track_name, COALESCE(NULLIF(t.display_name, ''), t.track_name_with_config);";
+GROUP BY " + (useRawKeys ? "tc.id" : "1, 2, 3, 4") + ";";
                 command.Parameters.AddWithValue("@sessionDateStartUtc", sessionDateStartUtc.HasValue ? (object)ToIsoUtc(sessionDateStartUtc.Value) : DBNull.Value);
                 command.Parameters.AddWithValue("@sessionDateEndUtc", sessionDateEndUtc.HasValue ? (object)ToIsoUtc(sessionDateEndUtc.Value) : DBNull.Value);
 
@@ -298,13 +312,15 @@ GROUP BY g.name, COALESCE(NULLIF(c.display_name, ''), c.model_name), t.raw_track
                         summaries.Add(new DistanceSummary
                         {
                             GameName = reader.GetString(0),
-                            CarModel = reader.GetString(1),
+                            CarModel = reader.GetString(useRawKeys ? 7 : 1),
+                            CarDisplayName = reader.GetString(1),
                             TrackName = reader.GetString(2),
-                            TrackNameWithConfig = reader.GetString(3),
+                            TrackNameWithConfig = reader.GetString(useRawKeys ? 8 : 3),
+                            TrackDisplayName = useRawKeys ? reader.GetString(3) : string.Empty,
                             TotalDistanceKm = totalDistanceMeters / 1000.0,
                             TotalDistanceMiles = totalDistanceMeters / 1609.344,
                             UsedTime = reader.IsDBNull(5) ? 0.0 : Convert.ToDouble(reader.GetValue(5), CultureInfo.InvariantCulture),
-                            LastUpdatedUtc = ReadUtcDateTime(reader, 6)
+                            LastUpdatedUtc = ReadUtcDateTime(reader, useRawKeys ? 9 : 6)
                         });
                     }
                 }

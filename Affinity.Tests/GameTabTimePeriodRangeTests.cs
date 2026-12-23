@@ -55,6 +55,7 @@ namespace Affinity.Tests
         }
 
         [DataTestMethod]
+        [DataRow("Last7Days", 2026, 6, 18, 2026, 6, 25)]
         [DataRow("Last30Days", 2026, 5, 3, 2026, 6, 2)]
         [DataRow("Last90Days", 2026, 1, 3, 2026, 4, 3)]
         public void TryGetPatternRangeUtcRanges_UsesAdjacentRollingLocalDayWindows(
@@ -78,6 +79,17 @@ namespace Affinity.Tests
                 new DateTime(year, 1, 1, 0, 0, 0, DateTimeKind.Local), reference,
                 new DateTime(previousYear, 1, 1, 0, 0, 0, DateTimeKind.Local),
                 new DateTime(previousYear, previousMonth, previousDay, 12, 34, 56, DateTimeKind.Local));
+        }
+
+        [TestMethod]
+        public void PatternMonths_CompareEquivalentLocalPortionsOrFullCalendarMonths()
+        {
+            var march = new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Local);
+            var midMonth = march.AddDays(14).AddHours(12);
+            AssertPatternRanges("ThisMonth", midMonth, march, midMonth, march.AddMonths(-1), midMonth.AddMonths(-1));
+            var afterFebruary = march.AddDays(30);
+            AssertPatternRanges("ThisMonth", afterFebruary, march, afterFebruary, march.AddMonths(-1), march);
+            AssertPatternRanges("LastMonth", midMonth, march.AddMonths(-1), march, march.AddMonths(-2), march.AddMonths(-1));
         }
 
         [TestMethod]

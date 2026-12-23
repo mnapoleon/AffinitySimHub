@@ -37,6 +37,14 @@ namespace Affinity
 
         public List<AffinityWeekdayPattern> WeekdayBuckets { get; set; } = new List<AffinityWeekdayPattern>();
 
+        public double? WeekendPercent { get; set; }
+
+        public string BusiestDayText { get; set; }
+
+        public IReadOnlyList<OverviewShareRow> DistanceShares { get; set; } = Array.Empty<OverviewShareRow>();
+
+        public IReadOnlyList<OverviewShareRow> TimeShares { get; set; } = Array.Empty<OverviewShareRow>();
+
         public List<AffinityTrackShare> TrackShares { get; set; } = new List<AffinityTrackShare>();
 
         public AffinityPatternComparison Comparison { get; set; } = new AffinityPatternComparison();
@@ -62,6 +70,8 @@ namespace Affinity
         public string TimeDrivenDisplay { get; set; }
 
         public double RelativeHeight { get; set; }
+
+        public double SharePercent { get; set; }
     }
 
     public sealed class AffinityTrackShare

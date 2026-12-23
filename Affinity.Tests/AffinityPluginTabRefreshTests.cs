@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using System.Collections.Generic;
-using System.Reflection;
 using Affinity;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -41,7 +40,73 @@ namespace Affinity.Tests
         }
 
         [TestMethod]
-        public void ApplySelectedPatternRange_LeavesGameTabInstancesAndFiltersIntact()
+        public void Explorer_UnitChangeAndGameSwitch()
+        {
+            var plugin = new AffinityPlugin();
+            var before = ExplorerSnapshot(1, true, false);
+            AffinityOverviewSummaryTests.InvokeApplySummarySnapshot(plugin, before, null);
+            var first = before.GameTabs.Find(t => t.GameName == "iRacing");
+            plugin.SelectedTopLevelTab = first;
+            first.BrowseCars = true;
+            first.ExplorerSearch = "BMW";
+            first.ExplorerSelectedKey = "BMW M8";
+            var other = before.GameTabs.Find(t => t.GameName == "Assetto Corsa");
+            plugin.SelectedTopLevelTab = other;
+            other.ExplorerSearch = "spa";
+
+            var after = ExplorerSnapshot(1, true, true);
+            AffinityOverviewSummaryTests.InvokeApplySummarySnapshot(plugin, after, null);
+            Assert.AreEqual("spa", plugin.SelectedGameTab.ExplorerSearch);
+            Assert.IsFalse(plugin.SelectedGameTab.BrowseCars);
+            plugin.SelectedTopLevelTab = after.GameTabs.Find(t => t.GameName == "iRacing");
+            Assert.AreEqual("BMW", plugin.SelectedGameTab.ExplorerSearch);
+            Assert.AreEqual("BMW M8", plugin.SelectedGameTab.ExplorerSelectedKey);
+            Assert.AreEqual(1 / 1.609344, plugin.SelectedGameTab.Explorer.Selected.DistanceDisplay, 1e-6);
+            Assert.AreEqual(first.Explorer.SharePercent, plugin.SelectedGameTab.Explorer.SharePercent);
+        }
+
+        [DataTestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        public void Explorer_RefreshPreservesSelectionByIdentity(bool structureChanges)
+        {
+            var plugin = new AffinityPlugin();
+            var before = ExplorerSnapshot(1, false, false);
+            AffinityOverviewSummaryTests.InvokeApplySummarySnapshot(plugin, before, null);
+            var previous = before.GameTabs[0];
+            plugin.SelectedTopLevelTab = previous;
+            previous.BrowseCars = true;
+            previous.ExplorerSearch = "BMW";
+            previous.ExplorerSelectedKey = "BMW M8";
+            Assert.AreEqual(2, previous.Explorer.Selected.Rank);
+
+            var after = ExplorerSnapshot(4, structureChanges, false);
+            AffinityOverviewSummaryTests.InvokeApplySummarySnapshot(plugin, after, null);
+            var refreshed = after.GameTabs.Find(t => t.GameName == "iRacing");
+            Assert.AreSame(refreshed, plugin.SelectedTopLevelTab);
+            Assert.IsTrue(refreshed.BrowseCars);
+            Assert.AreEqual("BMW", refreshed.ExplorerSearch);
+            Assert.AreEqual("BMW M8", refreshed.Explorer.Selected.Key);
+            Assert.AreEqual(1, refreshed.Explorer.Selected.Rank);
+            Assert.AreEqual(4d, refreshed.Explorer.Related[0].DistanceDisplay);
+            Assert.AreNotSame(previous.Explorer.Selected, refreshed.Explorer.Selected);
+        }
+
+        private static AffinitySummarySnapshot ExplorerSnapshot(double m8Km, bool secondGame, bool miles)
+        {
+            DistanceSummary Row(string game, string car, double km) => new DistanceSummary
+            {
+                GameName = game, CarModel = car, TrackNameWithConfig = "spa",
+                TotalDistanceKm = km, TotalDistanceMiles = km / 1.609344
+            };
+            var rows = new List<DistanceSummary> { Row("iRacing", "BMW M4", 3), Row("iRacing", "BMW M8", m8Km) };
+            if (secondGame)
+                rows.Add(Row("Assetto Corsa", "Lotus", 2));
+            return AffinitySummaryBuilder.BuildSnapshot(rows, miles, null);
+        }
+
+        [TestMethod]
+        public void ApplyOverviewPeriod_LeavesGameTabInstancesAndFiltersIntact()
         {
             var plugin = new AffinityPlugin();
             var selected = new GameDistanceTab
@@ -54,10 +119,7 @@ namespace Affinity.Tests
             plugin.GameTabs.Add(selected);
             plugin.TopLevelTabs.Insert(1, selected);
             plugin.SelectedTopLevelTab = selected;
-            MethodInfo method = typeof(AffinityPlugin).GetMethod("ApplySelectedPatternRange", BindingFlags.Instance | BindingFlags.NonPublic);
-            Assert.IsNotNull(method);
-
-            method.Invoke(plugin, null);
+            plugin.ApplyOverviewPeriod(GameDistanceTab.TimePeriodLast7Days);
 
             Assert.AreSame(selected, plugin.GameTabs[0]);
             Assert.AreSame(selected, plugin.SelectedTopLevelTab);

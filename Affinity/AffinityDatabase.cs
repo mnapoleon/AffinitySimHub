@@ -19,11 +19,15 @@ namespace Affinity
 
     public class CarBucket
     {
+        internal string CarDisplayName { get; set; }
+
         public Dictionary<string, TrackBucket> Tracks { get; set; } = new Dictionary<string, TrackBucket>(StringComparer.OrdinalIgnoreCase);
     }
 
     public class TrackBucket
     {
+        internal string TrackDisplayName { get; set; }
+
         public string GameName { get; set; } = string.Empty;
 
         public string CarModel { get; set; } = string.Empty;
@@ -43,6 +47,8 @@ namespace Affinity
 
     public class DistanceSummary
     {
+        internal string CarDisplayName { get; set; }
+
         public string GameName { get; set; } = string.Empty;
 
         public string CarModel { get; set; } = string.Empty;
@@ -89,6 +95,8 @@ namespace Affinity
 
     public class CarDistanceSummary
     {
+        internal string CarDisplayName { get; set; }
+
         public string GameName { get; set; } = string.Empty;
 
         public string CarModel { get; set; } = string.Empty;
@@ -136,7 +144,7 @@ namespace Affinity
         public const string ResultLimitTop5 = "Top5";
         public const string ResultLimitTop10 = "Top10";
 
-        private static readonly IReadOnlyList<GameTabFilterOption> TimePeriodFilterOptionsValue = new List<GameTabFilterOption>
+        internal static readonly IReadOnlyList<GameTabFilterOption> TimePeriodFilterOptionsValue = new List<GameTabFilterOption>
         {
             new GameTabFilterOption(TimePeriodAllTime, "All time"),
             new GameTabFilterOption(TimePeriodThisMonth, "This month"),
@@ -259,6 +267,88 @@ namespace Affinity
 
         public bool HasGameLogo => GameLogo != null;
 
+        private bool _browseCars;
+        private string _explorerSelectedKey;
+        private GameExplorerView _explorer;
+
+        public bool BrowseCars
+        {
+            get => _browseCars;
+            set
+            {
+                if (_browseCars == value)
+                    return;
+
+                _browseCars = value;
+                ResetExplorerSearch();
+                ApplyActiveFilters();
+            }
+        }
+
+        public bool BrowseTracks
+        {
+            get => !BrowseCars;
+            set => BrowseCars = !value;
+        }
+
+        public string ExplorerSearch
+        {
+            get => BrowseCars ? CarSearchText : TrackSearchText;
+            set
+            {
+                if (BrowseCars)
+                    CarSearchText = value;
+                else
+                    TrackSearchText = value;
+            }
+        }
+
+        public GameExplorerView Explorer
+        {
+            get
+            {
+                if (_explorer == null)
+                {
+                    _explorer = GameExplorerBuilder.Build(this, BrowseCars, _explorerSelectedKey, DateTime.Today);
+                    _explorerSelectedKey = _explorer.Selected?.Key;
+                }
+                return _explorer;
+            }
+        }
+
+        public string ExplorerSelectedKey
+        {
+            get => Explorer.Selected?.Key;
+            set
+            {
+                // WPF temporarily clears SelectedValue when the item collection changes.
+                if (value == null || value == ExplorerSelectedKey)
+                    return;
+
+                _explorer = GameExplorerBuilder.Select(this, Explorer, BrowseCars, value, DateTime.Today);
+                _explorerSelectedKey = _explorer.Selected?.Key;
+                NotifyExplorerChanged();
+            }
+        }
+
+        private void NotifyExplorerChanged()
+        {
+            OnPropertyChanged(nameof(Explorer));
+            OnPropertyChanged(nameof(ExplorerSelectedKey));
+        }
+
+        private void ResetExplorerSearch()
+        {
+            _explorerSelectedKey = null;
+            _trackSearchText = string.Empty;
+            _carSearchText = string.Empty;
+            OnPropertyChanged(nameof(BrowseCars));
+            OnPropertyChanged(nameof(BrowseTracks));
+            OnPropertyChanged(nameof(TrackSearchText));
+            OnPropertyChanged(nameof(CarSearchText));
+            OnPropertyChanged(nameof(ExplorerSearch));
+        }
+
         public IReadOnlyList<GameTabFilterOption> TimePeriodFilterOptions => TimePeriodFilterOptionsValue;
 
         public IReadOnlyList<GameTabFilterOption> SortModeOptions => SortModeOptionsValue;
@@ -330,6 +420,7 @@ namespace Affinity
 
                 _trackSearchText = normalizedValue;
                 OnPropertyChanged();
+                OnPropertyChanged(nameof(ExplorerSearch));
                 ApplyActiveFilters();
             }
         }
@@ -347,6 +438,7 @@ namespace Affinity
 
                 _carSearchText = normalizedValue;
                 OnPropertyChanged();
+                OnPropertyChanged(nameof(ExplorerSearch));
                 ApplyActiveFilters();
             }
         }
@@ -521,6 +613,25 @@ namespace Affinity
             !string.Equals(SelectedSortModeKey, SortByDistance, StringComparison.Ordinal) ||
             !string.Equals(SelectedResultLimitKey, ResultLimitAll, StringComparison.Ordinal);
 
+        internal void RestoreExplorerState(GameDistanceTab previous)
+        {
+            // The replacement tab is not bound yet. Restore all inputs before evaluating a fallback.
+            _browseCars = previous._browseCars;
+            _explorerSelectedKey = previous._explorerSelectedKey;
+            _selectedTimePeriodFilterKey = previous.SelectedTimePeriodFilterKey;
+            _selectedSortModeKey = previous.SelectedSortModeKey;
+            _selectedResultLimitKey = previous.SelectedResultLimitKey;
+            _trackSearchText = previous.TrackSearchText;
+            _carSearchText = previous.CarSearchText;
+
+            if (_selectedTimePeriodFilterKey != TimePeriodAllTime)
+                _timePeriodSummaries = previous._timePeriodSummaries;
+
+            // BuildSnapshot already populated both unfiltered lists for the default view.
+            if (HasActiveFilter)
+                ApplyActiveFilters();
+        }
+
         public void InitializeVisibleSummaries()
         {
             _timePeriodSummaries = RawSummaries.ToList();
@@ -605,16 +716,14 @@ namespace Affinity
                 _selectedTimePeriodFilterKey = TimePeriodAllTime;
                 _selectedSortModeKey = SortByDistance;
                 _selectedResultLimitKey = ResultLimitAll;
-                _trackSearchText = string.Empty;
-                _carSearchText = string.Empty;
+                _browseCars = false;
+                ResetExplorerSearch();
                 _timePeriodSummaries = RawSummaries.ToList();
                 OnPropertyChanged(nameof(SelectedTrackSummary));
                 OnPropertyChanged(nameof(SelectedCarSummary));
                 OnPropertyChanged(nameof(SelectedTimePeriodFilterKey));
                 OnPropertyChanged(nameof(SelectedSortModeKey));
                 OnPropertyChanged(nameof(SelectedResultLimitKey));
-                OnPropertyChanged(nameof(TrackSearchText));
-                OnPropertyChanged(nameof(CarSearchText));
                 ApplyActiveFilters();
             }
             finally
@@ -720,6 +829,8 @@ namespace Affinity
                 TopCarSummary = VisibleCarSummaries.FirstOrDefault();
             }
 
+            _explorer = null;
+            NotifyExplorerChanged();
             UpdateActiveFilterDescription();
             OnPropertyChanged(nameof(HasActiveFilter));
         }
@@ -729,7 +840,7 @@ namespace Affinity
             return _timePeriodSummaries ?? RawSummaries ?? Enumerable.Empty<DistanceSummary>();
         }
 
-        private IEnumerable<TrackDistanceSummary> SortTrackSummaries(IEnumerable<TrackDistanceSummary> summaries)
+        internal IEnumerable<TrackDistanceSummary> SortTrackSummaries(IEnumerable<TrackDistanceSummary> summaries)
         {
             switch (SelectedSortModeKey)
             {
@@ -750,7 +861,7 @@ namespace Affinity
             }
         }
 
-        private IEnumerable<CarDistanceSummary> SortCarSummaries(IEnumerable<CarDistanceSummary> summaries)
+        internal IEnumerable<CarDistanceSummary> SortCarSummaries(IEnumerable<CarDistanceSummary> summaries)
         {
             switch (SelectedSortModeKey)
             {
@@ -807,10 +918,11 @@ namespace Affinity
                 return true;
             }
 
-            return (summary?.CarModel ?? string.Empty).IndexOf(searchText, StringComparison.OrdinalIgnoreCase) >= 0;
+            return (summary?.CarModel ?? string.Empty).IndexOf(searchText, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                (summary?.CarDisplayName ?? string.Empty).IndexOf(searchText, StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
-        private IEnumerable<T> ApplyResultLimit<T>(IEnumerable<T> summaries)
+        internal IEnumerable<T> ApplyResultLimit<T>(IEnumerable<T> summaries)
         {
             switch (SelectedResultLimitKey)
             {
@@ -889,11 +1001,6 @@ namespace Affinity
         {
             return string.IsNullOrWhiteSpace(value) ? defaultValue : value;
         }
-    }
-
-    public class AffinityOverviewTab
-    {
-        public string Header => "Affinity";
     }
 
     public class AffinityTopSummarySection

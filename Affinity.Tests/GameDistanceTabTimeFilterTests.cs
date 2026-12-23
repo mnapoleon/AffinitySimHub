@@ -118,6 +118,121 @@ namespace Affinity.Tests
             Assert.AreEqual("No filter", tab.ActiveFilterDescription);
         }
 
+        [TestMethod]
+        public void Explorer_UsesFullPeriodForSharesAndSelectedPairsForDetails()
+        {
+            var tab = BuildTab();
+            tab.TrackSearchText = "monza";
+            var view = GameExplorerBuilder.Build(tab, false, "monza_gp", new DateTime(2026, 6, 21));
+            Assert.AreEqual(21d, view.PeriodDistanceDisplay, 1e-6);
+            Assert.AreEqual(3240d, view.PeriodSeconds, 1e-6);
+            Assert.AreEqual(7d, view.Selected.DistanceDisplay, 1e-6);
+            Assert.AreEqual(100d * 7 / 21, view.SharePercent.Value, 1e-6);
+            Assert.AreEqual(2, view.RelatedCount);
+            CollectionAssert.AreEqual(new[] { "BMW M3 GT2", "Ferrari 488 GT3" },
+                view.Related.Select(r => r.Key).ToArray());
+            Assert.AreEqual(0.4, view.Related[1].BarFraction, 1e-6);
+        }
+
+        [TestMethod]
+        public void Explorer_CarTimeAndRecentRanking()
+        {
+            var tab = BuildTab();
+            tab.SelectedSortModeKey = GameDistanceTab.SortByTimeDriven;
+            var view = GameExplorerBuilder.Build(tab, true, "Ferrari 488 GT3", DateTime.Today);
+            Assert.AreEqual(12d, view.Selected.DistanceDisplay);
+            Assert.AreEqual(1440d, view.Selected.UsedTime);
+            Assert.AreEqual(100d * 1440 / 3240, view.SharePercent.Value, 1e-6);
+            CollectionAssert.AreEqual(new[] { "spa", "monza_gp" }, view.Related.Select(r => r.Key).ToArray());
+            tab.SelectedSortModeKey = GameDistanceTab.SortByRecentlyDriven;
+            view = GameExplorerBuilder.Build(tab, true, "Ferrari 488 GT3", DateTime.Today);
+            Assert.IsFalse(view.ShowBars);
+            Assert.AreEqual("spa", view.Related.First().Key);
+            Assert.AreEqual(100d * 12 / 21, view.SharePercent.Value, 1e-6);
+        }
+
+        [TestMethod]
+        public void Explorer_SeparatesLayouts()
+        {
+            var rows = new[] { Row("Assetto Corsa", "A", "one", 2, 60, default),
+                               Row("Assetto Corsa", "B", "two", 1, 60, default) };
+            var map = new Dictionary<string, string> { ["one"] = "Monza", ["two"] = "Monza" };
+            var tab = AffinitySummaryBuilder.BuildSnapshot(rows, false, map).GameTabs.Single();
+            Assert.AreEqual(1, tab.TrackSummaries.Select(t => t.TrackDisplayName).Distinct().Count());
+            Assert.AreEqual("A", GameExplorerBuilder.Build(tab, false, "one", DateTime.Today).Related.Single().Key);
+            Assert.AreEqual("B", GameExplorerBuilder.Build(tab, false, "two", DateTime.Today).Related.Single().Key);
+        }
+
+        [TestMethod]
+        public void Explorer_TopFiveKeepsFullCount()
+        {
+            var tab = BuildTab();
+            var rows = Enumerable.Range(1, 6).Select(i => Row("iRacing", "Car " + i, "one", i, 60, default));
+            tab.SetTimePeriodSummaries(rows.Concat(new[] { Row("iRacing", "B", "two", 9, 60, default) }));
+            tab.SelectedResultLimitKey = GameDistanceTab.ResultLimitTop5;
+            var view = GameExplorerBuilder.Build(tab, false, "one", DateTime.Today);
+            Assert.AreEqual(5, view.Related.Count);
+            Assert.AreEqual(6, view.RelatedCount);
+            Assert.AreEqual(21d, view.Selected.DistanceDisplay);
+            Assert.AreEqual(30d, view.PeriodDistanceDisplay);
+            Assert.AreEqual(70d, view.SharePercent.Value, 1e-6);
+        }
+
+        [TestMethod]
+        public void Explorer_HandlesUnitsDatesAndZeros()
+        {
+            var noon = new DateTime(2026, 6, 20, 12, 0, 0, DateTimeKind.Local);
+            var tab = BuildTab();
+            tab.DisplayInMiles = true;
+            var rows = Enumerable.Range(0, 4).Select(i =>
+                Row("iRacing", "A", "T" + i, 3 - i, 0, i == 3 ? default : noon.AddDays(-i).ToUniversalTime()));
+            tab.SetTimePeriodSummaries(rows);
+            var view = GameExplorerBuilder.Build(tab, false, "T0", noon.Date);
+            Assert.AreEqual(3 / 1.609344, view.Selected.DistanceDisplay, 1e-6);
+            Assert.AreEqual(50d, view.SharePercent.Value, 1e-6);
+            CollectionAssert.AreEqual(new[] { "Today", "Yesterday", noon.AddDays(-2).ToShortDateString(), "—" },
+                view.Items.Select(r => r.LastDrivenDisplay).ToArray());
+            Assert.AreEqual(0d, GameExplorerBuilder.Build(tab, false, "T3", noon.Date).SharePercent.Value);
+            tab.SelectedSortModeKey = GameDistanceTab.SortByTimeDriven;
+            Assert.IsNull(GameExplorerBuilder.Build(tab, false, "T0", noon.Date).SharePercent);
+        }
+
+        [TestMethod]
+        public void Explorer_EmptyPeriod()
+        {
+            var tab = BuildTab();
+            Assert.IsNotNull(tab.Explorer.Selected);
+            tab.SetTimePeriodSummaries(Array.Empty<DistanceSummary>());
+            Assert.AreEqual("No driving in this period", tab.Explorer.EmptyMessage);
+            Assert.IsNull(tab.ExplorerSelectedKey);
+            Assert.IsNull(tab.Explorer.Selected);
+            Assert.IsNull(tab.Explorer.SharePercent);
+            Assert.AreEqual(0d, tab.Explorer.PeriodDistanceDisplay);
+            Assert.AreEqual(0d, tab.Explorer.PeriodSeconds);
+        }
+
+        [TestMethod]
+        public void Explorer_OmitsDuplicateCircuitLabel()
+        {
+            var tab = BuildTab();
+            var view = GameExplorerBuilder.Build(tab, false, "monza_gp", DateTime.Today);
+            Assert.AreEqual("Monza GP", view.Selected.Name);
+            Assert.AreEqual(string.Empty, view.Selected.Layout);
+        }
+
+        [TestMethod]
+        public void Explorer_SelectionAfterMidnightUpdatesBothLists()
+        {
+            var tab = BuildTab();
+            var noon = new DateTime(2026, 6, 20, 12, 0, 0, DateTimeKind.Local);
+            tab.SetTimePeriodSummaries(new[] { Row("iRacing", "Car", "spa", 1, 60, noon.ToUniversalTime()) });
+            var view = GameExplorerBuilder.Build(tab, false, "spa", noon.Date);
+            Assert.AreEqual("Today", view.Selected.LastDrivenDisplay);
+            view = GameExplorerBuilder.Select(tab, view, false, "spa", noon.Date.AddDays(1));
+            Assert.AreEqual("Yesterday", view.Selected.LastDrivenDisplay);
+            Assert.AreEqual("Yesterday", view.Related.Single().LastDrivenDisplay);
+        }
+
         private static GameDistanceTab BuildTab()
         {
             Dictionary<string, string> trackMap = new Dictionary<string, string>

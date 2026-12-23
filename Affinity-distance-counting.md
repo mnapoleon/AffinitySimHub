@@ -173,7 +173,13 @@ Affinity has a few protections for bad telemetry transitions:
 
 ### Affinity Overview
 
-**Top Overall** ranks games, tracks and cars by lifetime distance. **Driving patterns** uses completed sessions across games in the selected range. Below **Refresh**, **Session** shows the current session distance and **Current combo** shows the cumulative distance for the active game, car and track layout.
+The [Affinity game explorer](README.md#affinity-game-explorer) keeps lifetime totals in the header. **Period** controls the games list, the selected game's track and car combinations and Driving Patterns. It defaults to **All time** and includes **Last 90 days** in addition to the periods on individual game tabs.
+
+**Rank by** sets the metric for both lists. The ring divides the selected game's distance or driving time by the total across all games in that period. Each combination bar divides its value by the selected game's total. For example, 312 km at Spa in the Porsche represents about 13% of 2,447 km in iRacing.
+
+[Driving Patterns](README.md#driving-patterns) uses completed sessions and excludes legacy imports, so its totals can differ from the explorer. **Game share** follows **Rank by**. **Track share** divides each track layout's distance in its game by distance across all games. Weekday percentages always use driving time. **All time** shows trends without a previous-period comparison.
+
+In **Live status** at the bottom, **Session** shows the current session distance and **Current combo** shows the cumulative distance for the active game, car and track layout.
 
 ### Game Tabs
 
@@ -183,7 +189,7 @@ The banner uses the game's lifetime totals. Explorer starts on **All time**. Sho
 
 **Tracks** groups the period by track and layout across all cars. The breakdown groups drives on the selected layout by car. **Cars** groups the period by car across all tracks and shows each layout driven in that car. Affinity matches the underlying game, track-with-layout and car identities even when two labels look the same.
 
-The ring divides the selected entry's distance or driving time by the corresponding total for the entire period. Recently driven uses distance for the ring and orders entries by the latest recorded drive. Imported totals still count, but synthetic migration dates are excluded from Last driven. A missing date or a zero denominator displays an em dash. Search and Top 5 or Top 10 affect only which rows are visible.
+The ring divides the selected entry's distance or driving time by the game's total for that period. The longest breakdown bar marks the leading car or track, and the others scale to that leader. **Recently driven** uses distance for the ring and orders entries by the latest recorded drive. Imported totals still count, but synthetic migration dates are excluded from Last driven. A missing date or a zero denominator displays an em dash. Search and Top 5 or Top 10 affect only which rows are visible.
 
 ## Practical Implications
 
@@ -194,7 +200,7 @@ The ring divides the selected entry's distance or driving time by the correspond
 
 ## Debug Logging
 
-When enabled in the current build, targeted debug logging writes to:
+In [Settings](README.md#settings-and-debug-logging), turn on **Log telemetry**, choose games under **Per-game logging** and select **Save**. Each selected game gets its own file under the SimHub installation folder.
 
 - `C:\Program Files (x86)\SimHub\PluginsData\Affinity\Affinity.distance.debug.<game>.log`
 

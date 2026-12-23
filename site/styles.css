@@ -339,7 +339,7 @@ code {
 .gallery {
     position: relative;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 12px;
 }
 
@@ -382,9 +382,10 @@ a:focus-visible {
     padding: 18px;
 }
 
+#overview:checked ~ .overview,
 #tracks:checked ~ .tracks,
 #cars:checked ~ .cars,
-#overview:checked ~ .overview,
+#patterns:checked ~ .patterns,
 #settings:checked ~ .settings {
     display: block;
 }
@@ -510,9 +511,23 @@ a:focus-visible {
     }
 }
 
-@media (max-width: 375px) {
-    .nav-links,
+@media (max-width: 480px) {
     .gallery {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+
+    .gallery label {
+        grid-column: span 2;
+    }
+
+    .gallery label[for="patterns"],
+    .gallery label[for="settings"] {
+        grid-column: span 3;
+    }
+}
+
+@media (max-width: 375px) {
+    .nav-links {
         display: grid;
         grid-template-columns: repeat(2, 1fr);
         width: 100%;

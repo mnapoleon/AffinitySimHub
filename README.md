@@ -4,12 +4,12 @@
 
 `Affinity` is a SimHub plugin for tracking cumulative driving distance and driving time across multiple racing sims.
 
-Open the [Affinity overview](#driving-patterns) to compare your sims, or use the [Game Explorer walkthrough](#game-explorer) to see which cars you drove at a circuit and where you spent the most time in a car.
+Open the [Affinity game explorer](#affinity-game-explorer) to compare your sims, or use the [Game Explorer walkthrough](#game-explorer) to see which cars you drove at a circuit and where you spent the most time in a car.
 
 ## What It Does
 
 - Saves distance and driving time by game, car and track across sessions.
-- Shows all-time leaders and recent driving patterns across games.
+- Ranks games by distance or driving time and shows how your driving changes over time.
 - Lets you explore each game's history by track layout or car, with search, period filters and rankings.
 - Displays kilometers or miles and supports optional telemetry debug logs for each game.
 
@@ -139,19 +139,41 @@ This separation is useful because:
 - the UI binds to presentation-ready summary objects
 - unit conversion and display formatting happen in one place
 
+### Affinity game explorer
+
+On the **Affinity** tab, the header always shows lifetime distance, driving time and game count. **Period** starts at **All time** and controls both the game ranking and [Driving Patterns](#driving-patterns). Each game's own tab keeps its filters independent.
+
+#### Which game did I drive most?
+
+1. Set **Period** to **Last 30 days** and **Rank by** to **Distance**. In this example, the **Period total** is 3,290 km across three games.
+2. Select **iRacing** under **Games**. The ring shows its share of that total, **74%** (2,447 km). The bars show each track and car combination's share of iRacing distance. The Porsche 911 GT3 R at Spa leads with 312 km.
+3. Choose **Time driven** to rank both lists by time and see the game's share of driving time. Affinity keeps the selected game if it is still available. Otherwise it selects the first game in the ranking.
+
+![Affinity showing the all-time header, 30-day iRacing ranking, game shares and weekday driving time](site/assets/screenshots/overview.png)
+
+Choose **Refresh** to reload history for the selected periods and update Driving Patterns. Live telemetry updates lifetime totals without reloading session history.
+
 ### Driving Patterns
 
-Driving Patterns uses a separate snapshot built from trustworthy finalized session history.
+Scroll down on **Affinity** to explore completed sessions across all games in the selected period. Sessions count by their local start time.
 
-The **Affinity** tab shows the all-time leaders by distance for game, track and car. Below them, **Driving patterns** offers `Last 30 days` (the default), `Last 90 days` and `This year`. The rolling ranges compare with the immediately preceding period of equal length. This year compares year-to-date with the equivalent period last year. Ranges and driving schedules use local time, and sessions belong to a range by their start time. The selection resets to Last 30 days when the plugin initializes.
+- **Game share** uses the same distance or time metric as **Rank by**.
+- **Track share** always uses distance. It shows the top three tracks with their games and groups the rest under **Other**.
+- **Driving time by weekday** shows each day's percentage of driving time, the weekend share and the busiest day. Hover over a bar for the exact duration.
 
-Up to three plain-language observations describe habits such as a favorite track, a preferred driving schedule, or a meaningful change from the previous period. Supporting charts use weekday bars for time driven and a track-share donut with a distance legend for the top three tracks plus Other. The distance, completed-session count, and typical session duration (median) comparison cards each include an eight-bucket sparkline for the selected period.
+![Driving Patterns with Spa at 19.7% of distance, Tuesday at 24% of driving time and seven more sessions than the previous period](site/assets/screenshots/driving-patterns.png)
 
-Patterns need at least five non-legacy finalized sessions in the selected range. Until then, the section explains that more completed sessions are needed. Previous-period comparisons need at least three sessions; otherwise their changes are unavailable while valid current-period patterns still appear. Imported legacy rows are excluded because their migration dates do not represent when the driving happened. Those rows remain part of cumulative totals.
+Up to three observations highlight habits or changes. The charts divide the period into eight intervals to show trends in distance, session count and median session duration.
 
-Pattern history is read during summary refreshes and range changes, keeping this work out of the live telemetry loop.
+| Period on Affinity | Comparison |
+| --- | --- |
+| **All time** | Trends since the first eligible session, with no previous period. |
+| **Last 7 days**, **Last 30 days**, **Last 90 days** | The immediately preceding window of the same length. |
+| **This month** | The same portion of last month, capped at the end of that month. |
+| **Last month** | The preceding full calendar month. |
+| **This year** | The equivalent portion of last year. |
 
-[View the Affinity overview with sample sessions](site/assets/screenshots/overview.png)
+Driving Patterns needs at least five completed sessions in the selected period. Changes appear when the previous period has at least three sessions. Imported legacy totals count toward lifetime history. Driving Patterns excludes them because their migration dates do not tell us when you drove.
 
 ### Game Explorer
 
@@ -165,7 +187,7 @@ Open a game tab in Affinity. The **All time** banner shows lifetime distance, dr
 
 ![Spa selected in Tracks, with 648 km across four cars and a 26% distance share](site/assets/screenshots/game-tracks.png)
 
-The ring compares Spa with the whole game for this period. Spa accounts for 648 of 2,447 km, or **26%**. On the [Affinity overview](site/assets/screenshots/overview.png), the same 648 km account for **19.7%** of 3,290 km across all three sims.
+The ring compares Spa with the whole game for this period. Spa accounts for 648 of 2,447 km, or **26%**. Switch to [Track share on Affinity](#driving-patterns) for the same 30 days. Those 648 km now account for **19.7%** of 3,290 km across all three sims.
 
 #### Where did I spend the most time in the Porsche?
 
@@ -185,7 +207,7 @@ The ring compares Spa with the whole game for this period. Spa accounts for 648 
 | **Show** | All, Top 5 or Top 10 applies to each list independently. Neither search nor a row limit changes the period total, the ring or the related count. |
 | **Reset** | Clears the search and restores Tracks, All time, Distance and All for the current game. Saved driving history stays intact. |
 
-Use **Refresh** on the **Affinity** tab to reload the active periods for every game. Each game keeps its view through refreshes and unit changes while SimHub is open. See [how Affinity calculates shares and handles missing dates](Affinity-distance-counting.md#game-tabs).
+Each game keeps its view through refreshes and unit changes while SimHub is open. See [how Affinity calculates shares and handles missing dates](Affinity-distance-counting.md#game-tabs).
 
 ### Track naming
 
@@ -195,15 +217,13 @@ That mapping is loaded at startup by the plugin and passed to the classic Assett
 
 ### Settings and debug logging
 
-Affinity stores user settings separately from distance data.
+The **Settings** header shows your plugin version and database path. Choose **Kilometers** or **Miles** under **Distance units** to update distances immediately.
 
-Settings currently include:
+To troubleshoot a game, turn on **Log telemetry** and select it under **Per-game logging**. Affinity writes a separate [debug log](#runtime-files) for each selected game. Turning logging off preserves your selections.
 
-- distance unit preference
-- debug logging enabled/disabled
-- per-game debug logging toggles
+Select **Save** to keep your choices and check the message beside the buttons. **Restore Defaults** saves kilometers and turns off logging for every game. Affinity stores settings separately, so your driving history stays intact.
 
-When debug logging is enabled, Affinity writes separate telemetry logs per supported game. This is useful when investigating session resets, lap-wrap behavior, or title-specific telemetry quirks.
+![Settings in a local build with Miles selected and telemetry logging enabled for iRacing only](site/assets/screenshots/settings-tab-v2.png)
 
 AC EVO debug snapshots include raw `Graphics.current_km` and `Graphics.DistanceTraveled`, graphics status and pit/location fields, session state and session identifiers. Assetto Corsa debug snapshots also include `Graphics.DistanceTraveled`. Missing fields are shown as `<missing>`; these raw values are recorded without unit conversion. When derived distance is unavailable, rate-limited `distance-unavailable` snapshots continue to capture these values.
 
@@ -315,7 +335,7 @@ During normal SimHub use, the important files are typically:
 
 - settings JSON
 - cumulative SQLite distance database and rotating backups
-- optional debug logs
+- optional per-game debug logs named `Affinity.distance.debug.<game>.log`
 
 Common locations:
 
@@ -328,9 +348,9 @@ Affinity resolves its runtime data under `PluginsData\Affinity\` and migrates ol
 
 The plugin uses `IWPFSettingsV2` and a WPF-based settings view.
 
-- **Affinity** shows the [cross-game overview and Driving Patterns](#driving-patterns). Below **Refresh**, the live status shows the current game, car and track, the session distance and the cumulative distance for that combination.
+- **Affinity** shows the [game ranking](#affinity-game-explorer) and [Driving Patterns](#driving-patterns). **Live status** at the bottom shows the current game, car and track, your session distance and the cumulative distance for that combination.
 - **Game tabs** open [Game Explorer](#game-explorer) for each game with recorded history.
-- **[Settings](site/assets/screenshots/settings-tab-v2.png)** shows the version and database path. Choose **Display miles** to switch from kilometers, or enable **Write telemetry debug log** to choose individual games. Select **Save** to keep the changes.
+- **[Settings](#settings-and-debug-logging)** controls distance units and per-game telemetry logging.
 
 The UI implementation lives in [AffinitySimHub.xaml](Affinity/AffinitySimHub.xaml) and [AffinitySimHub.xaml.cs](Affinity/AffinitySimHub.xaml.cs).
 

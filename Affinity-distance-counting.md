@@ -171,29 +171,19 @@ Affinity has a few protections for bad telemetry transitions:
 
 ## What The UI Shows
 
-### Top Status Area
+### Affinity Overview
 
-Top values are current live context values:
-
-- current total distance for the active `game / car / track`
-- current session distance
-- cumulative total time for the active `game / car / track`
+**Top Overall** ranks games, tracks and cars by lifetime distance. **Driving patterns** uses completed sessions across games in the selected range. Below **Refresh**, **Session** shows the current session distance and **Current combo** shows the cumulative distance for the active game, car and track layout.
 
 ### Game Tabs
 
-Each game tab is cumulative for that game.
+The [Game Explorer walkthrough](README.md#game-explorer) shows both views with sample sessions.
 
-### Track Table
+The banner uses the game's lifetime totals. Explorer starts on **All time**. Shorter periods include sessions by local start time. **Last 7 days** and **Last 30 days** roll back from the time of the query. Month and year filters use calendar boundaries. Live updates retain the cached period rows until the next history refresh. Select **Refresh** on the **Affinity** tab to reload them.
 
-The track table is grouped by track only, across all cars in that game.
+**Tracks** groups the period by track and layout across all cars. The breakdown groups drives on the selected layout by car. **Cars** groups the period by car across all tracks and shows each layout driven in that car. Affinity matches the underlying game, track-with-layout and car identities even when two labels look the same.
 
-That means:
-
-- running the same track in a different car increases the same track row
-
-### Car Table
-
-The car table is grouped by car only, across all tracks in that game.
+The ring divides the selected entry's distance or driving time by the corresponding total for the entire period. Recently driven uses distance for the ring and orders entries by the latest recorded drive. Imported totals still count, but synthetic migration dates are excluded from Last driven. A missing date or a zero denominator displays an em dash. Search and Top 5 or Top 10 affect only which rows are visible.
 
 ## Practical Implications
 

@@ -493,6 +493,62 @@ namespace Affinity
         }
     }
 
+    internal sealed class RichardBurnsRallyProfile : AffinityGameProfileBase
+    {
+        public RichardBurnsRallyProfile()
+            : base("rbr", "Richard Burns Rally", "RBR.jpg", "RBR", "Richard Burns Rally")
+        {
+        }
+
+        public override bool TryGetDistanceCounterMeters(GameReaderCommon.StatusDataBase status, out double meters)
+        {
+            meters = status?.StintOdo ?? -1.0;
+            // RSF's stage progress and TravelledDistance decrease in reverse. SimHub's
+            // StintOdo is the metric movement counter; SessionOdo can be unit-converted.
+            return meters >= 0.0 && !double.IsNaN(meters) && !double.IsInfinity(meters);
+        }
+
+        public override TelemetryDisposition EvaluateTelemetry(AffinityTelemetryContext context)
+        {
+            TelemetryDisposition disposition = base.EvaluateTelemetry(context);
+            if (disposition != TelemetryDisposition.Active)
+            {
+                return disposition;
+            }
+
+            object raw = AffinityReplayDetector.GetRawStatusDataObject(context.Status);
+            if ((AffinityReplayDetector.TryGetBooleanMemberValue(raw, "IsRunning", out bool running) && !running) ||
+                (AffinityReplayDetector.TryGetBooleanMemberValue(raw, "RaceDataRead", out bool raceDataRead) && !raceDataRead))
+            {
+                return TelemetryDisposition.Inactive;
+            }
+
+            // Do not fall back to circuit-style lap wraps when the counter is unavailable.
+            if (string.IsNullOrWhiteSpace(context.CarModel) ||
+                string.Equals(context.CarModel, "Unknown Car", StringComparison.OrdinalIgnoreCase) ||
+                string.IsNullOrWhiteSpace(context.TrackNameWithConfig) ||
+                string.Equals(context.TrackNameWithConfig, "Unknown Track", StringComparison.OrdinalIgnoreCase) ||
+                !TryGetDistanceCounterMeters(context.Status, out _))
+            {
+                return TelemetryDisposition.WaitingForContext;
+            }
+
+            return TelemetryDisposition.Active;
+        }
+
+        public override string GetDebugTelemetry(GameReaderCommon.StatusDataBase status)
+        {
+            object raw = AffinityReplayDetector.GetRawStatusDataObject(status);
+            return "rbrOdo=\"" + AssettoCorsaEvoProfile.DebugValues(status, new[] { "StintOdo", "StintOdoLocalUnit", "SessionOdo", "SessionOdoLocalUnit" }) +
+                "\" rbrStage=\"" + AssettoCorsaEvoProfile.DebugValues(raw, new[] { "IsRunning", "RaceDataRead", "RaceEnded", "RaceTime", "SessionTime", "StageStartCountdown", "DistanceFromStart", "TravelledDistance" }) + "\"";
+        }
+
+        public override CircuitDisplayParts GetCircuitDisplayParts(string trackDisplayName)
+        {
+            return DuplicateCircuitDisplay(trackDisplayName);
+        }
+    }
+
     internal sealed class RaceRoomProfile : AffinityGameProfileBase
     {
         public RaceRoomProfile()

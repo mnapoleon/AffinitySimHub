@@ -23,6 +23,8 @@ namespace Affinity.Tests
             AssertProfile(registry, "iRacing", "iracing", "iRacing", "iRacing.jpg");
             AssertProfile(registry, "LMU", "lmu", "Le Mans Ultimate", "2399420.jpg");
             AssertProfile(registry, "Project Motor Racing", "projectmotorracing", "Project Motor Racing", "299970.jpg");
+            AssertProfile(registry, "RBR", "rbr", "Richard Burns Rally", "RBR.jpg");
+            AssertProfile(registry, "Richard Burns Rally", "rbr", "Richard Burns Rally", "RBR.jpg");
             AssertProfile(registry, "RFactor2", "rfactor2", "rFactor 2", "365960.jpg");
             AssertProfile(registry, "R3E", "raceroomracingexperience", "RaceRoom Racing Experience", "211500.jpg");
             AssertProfile(registry, "RRRE", "raceroomracingexperience", "RaceRoom Racing Experience", "211500.jpg");
@@ -59,10 +61,10 @@ namespace Affinity.Tests
                 .SupportedProfiles
                 .ToArray();
 
-            Assert.AreEqual(9, profiles.Length);
-            Assert.AreEqual(9, profiles.Select(item => item.SettingsKey).Distinct().Count());
-            Assert.AreEqual(9, profiles.Select(item => item.DisplayName).Distinct(StringComparer.OrdinalIgnoreCase).Count());
-            Assert.AreEqual(9, profiles.Select(item => item.LogoFileName).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+            Assert.AreEqual(10, profiles.Length);
+            Assert.AreEqual(10, profiles.Select(item => item.SettingsKey).Distinct().Count());
+            Assert.AreEqual(10, profiles.Select(item => item.DisplayName).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+            Assert.AreEqual(10, profiles.Select(item => item.LogoFileName).Distinct(StringComparer.OrdinalIgnoreCase).Count());
             Assert.IsTrue(profiles.All(item => item.IsSupported));
         }
 

@@ -110,6 +110,143 @@ namespace Affinity.Tests
             Assert.AreEqual(0.3, plugin.CurrentContextDistanceKm, 0.0001);
         }
 
+        [TestMethod]
+        public void DataUpdate_RbrCountsRepeatedPartialStagesAndReversingWithoutPositionWrap()
+        {
+            var plugin = new AffinityPlugin();
+            var manager = CreatePluginManager();
+            Guid id = Guid.NewGuid();
+
+            UpdateRbr(plugin, manager, id, 0.0, 161.69);
+            UpdateRbr(plugin, manager, id, 200.0, 361.69);
+            // Stage progress decreases while reversing, but the odometer increases.
+            UpdateRbr(plugin, manager, id, 210.0, 351.69);
+            Assert.AreEqual(0.210, plugin.CurrentContextDistanceKm, 0.0001);
+
+            UpdateRbr(plugin, manager, id, 0.0, 0.0);
+            UpdateRbr(plugin, manager, id, 150.0, 150.0);
+            Assert.AreEqual(0.360, plugin.CurrentContextDistanceKm, 0.0001);
+
+            // A new session may inherit the old stint counter before it resets.
+            Guid restarted = Guid.NewGuid();
+            UpdateRbr(plugin, manager, restarted, 150.0, 0.0);
+            UpdateRbr(plugin, manager, restarted, 0.0, 161.69);
+            UpdateRbr(plugin, manager, restarted, 400.0, 561.69);
+            Assert.AreEqual(0.400, plugin.SessionDistanceKm, 0.0001);
+            Assert.AreEqual(0.760, plugin.CurrentContextDistanceKm, 0.0001);
+            Assert.AreEqual("bmw m3 e36", plugin.CurrentCarModel);
+            Assert.AreEqual("Ponteareas 2008", plugin.CurrentTrackName);
+            Assert.AreEqual("RBR", plugin.CurrentGameName);
+        }
+
+        [TestMethod]
+        public void DataUpdate_RbrDoesNotFallBackToStageProgressWhenCounterIsInvalid()
+        {
+            var plugin = new AffinityPlugin();
+            var manager = CreatePluginManager();
+            Guid id = Guid.NewGuid();
+
+            UpdateRbr(plugin, manager, id, double.NaN, 2500.0);
+            UpdateRbr(plugin, manager, id, 500.0, 2600.0);
+            Assert.AreEqual(0.0, plugin.CurrentContextDistanceKm, 0.0001);
+            UpdateRbr(plugin, manager, id, 550.0, 2650.0);
+            Assert.AreEqual(0.050, plugin.CurrentContextDistanceKm, 0.0001);
+
+            UpdateRbr(plugin, manager, id, -1.0, 3000.0);
+            UpdateRbr(plugin, manager, id, 1000.0, 3100.0);
+            UpdateRbr(plugin, manager, id, 1025.0, 3125.0);
+            Assert.AreEqual(0.075, plugin.CurrentContextDistanceKm, 0.0001);
+        }
+
+        [TestMethod]
+        public void DataUpdate_RbrIgnoresReplayAndInactiveSamples()
+        {
+            var plugin = new AffinityPlugin();
+            var manager = CreatePluginManager();
+            Guid id = Guid.NewGuid();
+
+            UpdateRbr(plugin, manager, id, 0.0, 0.0);
+            UpdateRbr(plugin, manager, id, 100.0, 100.0);
+            UpdateRbr(plugin, manager, id, 2000.0, 2000.0, replay: true);
+            UpdateRbr(plugin, manager, id, 3000.0, 3000.0, raceDataRead: false);
+            UpdateRbr(plugin, manager, id, 4000.0, 4000.0, running: false);
+            UpdateRbr(plugin, manager, id, 4000.0, 4000.0);
+            UpdateRbr(plugin, manager, id, 4050.0, 3950.0);
+            Assert.AreEqual(0.150, plugin.CurrentContextDistanceKm, 0.0001);
+        }
+
+        [TestMethod]
+        public void DataUpdate_RbrPersistsDistanceAndKeepsCarAndStageContextsSeparate()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            AffinitySqliteRepository repository = null;
+            try
+            {
+                var plugin = new AffinityPlugin();
+                var manager = CreatePluginManager();
+                repository = new AffinitySqliteRepository(Path.Combine(dir, "distance.db"));
+                repository.Initialize();
+                SetPrivateField(plugin, "_sqliteRepository", repository);
+                Guid id = Guid.NewGuid();
+                UpdateRbr(plugin, manager, id, 0.0, 0.0);
+                UpdateRbr(plugin, manager, id, 200.0, 200.0);
+                UpdateRbr(plugin, manager, id, 0.0, 0.0);
+                UpdateRbr(plugin, manager, id, 100.0, 100.0);
+
+                UpdateRbr(plugin, manager, id, 100.0, 0.0, car: "subaru impreza");
+                UpdateRbr(plugin, manager, id, 150.0, 50.0, car: "subaru impreza");
+                Assert.AreEqual(0.050, plugin.CurrentContextDistanceKm, 0.0001);
+                UpdateRbr(plugin, manager, id, 150.0, 0.0, stage: "Another Stage");
+                UpdateRbr(plugin, manager, id, 225.0, 75.0, stage: "Another Stage");
+                Assert.AreEqual(0.075, plugin.CurrentContextDistanceKm, 0.0001);
+
+                UpdateRbr(plugin, manager, Guid.NewGuid(), 225.0, 0.0);
+                Assert.AreEqual(0.300, plugin.CurrentContextDistanceKm, 0.0001);
+                var sessions = repository.GetPatternSessions(DateTime.UtcNow.AddMinutes(-5), DateTime.UtcNow.AddMinutes(5));
+                Assert.AreEqual(425.0, sessions.Sum(item => item.DistanceMeters), 0.01);
+            }
+            finally
+            {
+                repository?.Dispose();
+                if (Directory.Exists(dir)) Directory.Delete(dir, true);
+            }
+        }
+
+        private static void UpdateRbr(
+            AffinityPlugin plugin, PluginManager manager, Guid id, double stintOdo, double stagePosition,
+            bool replay = false, bool raceDataRead = true, bool running = true,
+            string car = "bmw m3 e36", string stage = "Ponteareas 2008")
+        {
+            var status = new RaceRoomStatusData
+            {
+                RawData = new RbrRawData
+                {
+                    IsReplayPlaying = replay,
+                    RaceDataRead = raceDataRead,
+                    IsRunning = running
+                }
+            };
+            SetProperty(status, "CarModel", car);
+            SetProperty(status, "TrackName", stage);
+            SetProperty(status, "TrackLength", 6377.51);
+            SetProperty(status, "TrackPositionMeters", stagePosition);
+            SetProperty(status, "TrackPositionPercent", stagePosition / 6377.51);
+            SetProperty(status, "StintOdo", stintOdo);
+            // SessionOdo was unit-converted on the live RSF installation.
+            SetProperty(status, "SessionOdo", stintOdo / 1.609344);
+            GameData data = CreateGameData(status, id);
+            SetMemberValue(data, "GameName", "RBR");
+            plugin.DataUpdate(manager, ref data);
+        }
+
+        private sealed class RbrRawData
+        {
+            public bool IsReplayPlaying;
+            public bool RaceDataRead;
+            public bool IsRunning;
+        }
+
         private static void UpdateEvo(AffinityPlugin plugin, PluginManager manager, Guid id, double km)
         {
             var status = new RaceRoomStatusData { RawData = new EvoRawData { Graphics = new EvoGraphics { current_km = km } } };

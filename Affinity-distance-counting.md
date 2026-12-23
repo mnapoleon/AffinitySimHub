@@ -30,13 +30,13 @@ The stored identities remain the telemetry-provided game, car, track, and track-
 
 ## Ownership Boundary
 
-`AffinityGameProfileRegistry.SupportedProfiles` is the catalog of the nine shipped simulators. Each immutable `IAffinityGameProfile` owns its simulator's aliases and metadata, display rules, telemetry classification, distance capabilities, and anomaly decisions. `AffinityGameProfileBase` provides shared defaults, including stateful derived distance and the call to shared replay detection.
+`AffinityGameProfileRegistry.SupportedProfiles` is the catalog of the ten shipped simulators. Each immutable `IAffinityGameProfile` owns its simulator's aliases and metadata, display rules, telemetry classification, distance capabilities, and anomaly decisions. `AffinityGameProfileBase` provides shared defaults, including stateful derived distance and the call to shared replay detection.
 
 `AffinityPlugin` owns all mutable work: session and distance state, the lifetime and reset of AMS2's learned participant index, bucket updates, persistence, logging and other file I/O, published properties, WPF/UI refresh, and plugin lifecycle. Profiles inspect value-context snapshots and return decisions. The AMS2 telemetry rule may update the learned index through plugin-owned runtime state passed in its context, but the plugin still owns and resets that state. Profiles do not persist data, write logs, perform I/O, or update the UI.
 
 ## Distance Tracking
 
-Every shipped supported profile selects `StatefulDerived` distance. Affinity reconstructs the forward path from successive positions within the lap, adjusts real start/finish wraps by one track length, and adds only positive session-distance deltas to the current bucket. The lap counter remains available for profile decisions and RaceRoom's guarded distance floor, but it is not stored as a cumulative total.
+Most shipped supported profiles select `StatefulDerived` distance; AC EVO and Richard Burns Rally can use profile-specific counters. Affinity reconstructs the forward path from successive positions within the lap, adjusts real start/finish wraps by one track length, and adds only positive session-distance deltas to the current bucket. The lap counter remains available for profile decisions and RaceRoom's guarded distance floor, but it is not stored as a cumulative total.
 
 High-level flow:
 
@@ -86,13 +86,13 @@ When a filtered sample arrives, Affinity finalizes and resets any pending active
 - raw status `IsReplayPlaying`
 - nested raw `Telemetry.IsReplayPlaying`
 
-These probes are shared by all resolved profiles, including the unsupported fallback. They are the implemented classification signals, not a guarantee that every simulator or every replay mode exposes one of them. AMS2, RaceRoom, and LMU add only the concrete classifications documented below.
+These probes are shared by all resolved profiles, including the unsupported fallback. They are the implemented classification signals, not a guarantee that every simulator or every replay mode exposes one of them. AMS2, RaceRoom, LMU, and RBR add only the concrete classifications documented below.
 
 ## Shipped Profile Rules
 
-Shared rules for all nine supported profiles:
+Shared rules for all ten supported profiles:
 
-- stateful derived distance
+- profile-selected distance source
 - shared replay classification
 - forward-only delta accumulation and reset/wrap protections orchestrated by the plugin
 - raw persisted game and track identities; car identities are resolved by the game profile before storage (default: normalized SimHub car name); profile track display values are transient
@@ -105,15 +105,22 @@ The engine still contains internal automatic and raw-`SessionOdo` source machine
 | --- | --- | --- |
 | Assetto Corsa (`assettocorsa`) | Uses the plugin-loaded classic AC track map; duplicates the full track display into both circuit columns. | Shared stateful behavior; no profile-specific anomaly decision. |
 | Assetto Corsa Competizione (`assettocorsacompetizione`) | Duplicates the full track display into both circuit columns; can promote a compact track code to a longer descriptive context in the same session. | Shared stateful behavior; no profile-specific anomaly decision. |
-| Assetto Corsa EVO (`assettocorsaevo`) | Uses default circuit/layout splitting and does not use the classic AC track map. | Shared stateful behavior; no profile-specific anomaly decision. |
+| Assetto Corsa EVO (`assettocorsaevo`) | Uses default circuit/layout splitting and does not use the classic AC track map. | Prefers the raw `Graphics.current_km` counter; stateful derived fallback if unavailable at session start. |
 | Automobilista 2 (`automobilista2`) | After shared replay checks, rejects garage, spectator, raw `mGameState=6`, and a raw `mViewedParticipantIndex` that differs from the plugin-owned learned player index. | Captures the session-start position and accepts the simulator's initial-position movement instead of treating it as a false snap. |
 | iRacing (`iracing`) | Uses shared replay checks, including the raw and nested `IsReplayPlaying` probes; splits on `-` and title-cases the circuit name while preserving `GP`. | Ignores a transient stopped-car reset to zero laps and zero position after material progress. |
 | Le Mans Ultimate (`lmu`) | Prefers the native player vehicle model when exposed by the raw payload; otherwise retains the existing SimHub car name. Waits for reliable car/track context instead of tracking missing or `Unknown` values; duplicates the full track display into both circuit columns. `Le Mans Ultimate` is logo-only and does not broaden runtime matching beyond `LMU`. | Ignores qualifying low-speed exit-line lap increments and placeholder session starts after exit/reset telemetry. |
 | Project Motor Racing (`projectmotorracing`) | Uses shared telemetry and default display behavior. | Captures the session-start position, uses the stationary startup anchor, and accepts initial-position movement. |
 | rFactor 2 (`rfactor2`) | Splits circuit/layout display on `--`. | Ignores qualifying low-speed false line wraps and near-stationary false lap increments. |
 | RaceRoom Racing Experience (`raceroomracingexperience`, `r3e`, `rrre`) | After shared replay checks, rejects raw finished and in-garage telemetry. Raw `Player.GameSimulationTicks` is used only to validate the debug speed estimate against fresh frames. | Uses a segment-relative lap/position baseline and applies the lap-counter distance floor only for a new counter increment. A garage departure therefore cannot inherit completed laps at departure or at its next line crossing, including when the carried count is zero. On the `Nordschleife-NLS` layout, a counter floor more than 10% of the layout ahead of physically observed position movement disables the floor only for that segment; normal position integration continues, including the following full lap. |
+| Richard Burns Rally (`rbr`) | Uses the raw car model and stage name; duplicates the stage name into both circuit columns. Rejects replay and explicitly inactive telemetry, and waits for known car/stage and a valid counter. | Uses positive changes in SimHub's `StintOdo` (metres), with the shared profile-counter reset behavior. Does not wrap stage positions or fall back to derived distance. |
 
 All alias matching removes non-alphanumeric characters and ignores case. Profile settings keys are also used for per-game debug settings and log filenames, but do not replace stored game names.
+
+### Richard Burns Rally evidence and source choice
+
+Live RSF telemetry on SimHub 9.13.13 identified the runtime game as `RBR`, a BMW M3 E36 and the Ponteareas 2008 stage (6,377.51 m). Stage position resets on restart; both stage position and raw `TravelledDistance` decrease in reverse. The session odometer increased in reverse. In the same live installation, `StintOdo` was approximately 904.00 while `StintOdoLocalUnit` and `SessionOdo` were approximately 561.72 (the 1.609344 conversion); the profile therefore uses the metric stint counter rather than the locally converted session value.
+
+The shared counter integrator anchors on the first valid sample, counts only positive changes, and re-anchors on reset. Replays, inactive telemetry, missing context, and invalid readings are not integrated; resumed valid telemetry establishes a fresh baseline. This preserves partial attempts and counts reverse movement without inventing distance when restarting or changing stage/car. On 2026-12-21, the combined RBR and LMU test build was deployed to SimHub 9.13.13 after backing up the existing plugin and data. RBR displayed the correct logo, car and stage. After relaunch and another short run, all-time distance increased from 1.01 to 1.52 miles and used time increased from 1:38 to 3:15 under the same car/stage. A later run completed without restarting (including a crash, some reversing and a call for help) on the user-reported 6.2 km timed stage increased the total from 4.43 to 8.47 miles (4.04 miles / approximately 6.50 km, about 4.9% above the nominal stage length). This is a plausibility check supporting the metre conversion, not an exact calibration of actual driven path length, an isolated measurement of recovery-call repositioning, or a complete live check of every replay/menu state. The RBR-only Windows CI passed all 269 tests; the combined RBR and LMU candidate passed all 277 tests. Both builds retained the existing test dependency warnings.
 
 ### LMU car identity
 

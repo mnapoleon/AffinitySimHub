@@ -36,10 +36,12 @@ namespace Affinity.Tests
             Assert.IsTrue(plugin.Settings.GameDebugLogging.ContainsKey("assettocorsacompetizione"));
             Assert.IsTrue(plugin.Settings.GameDebugLogging.ContainsKey("iracing"));
             Assert.IsTrue(plugin.Settings.GameDebugLogging.ContainsKey("lmu"));
+            Assert.IsTrue(plugin.Settings.GameDebugLogging.ContainsKey("rbr"));
             Assert.IsFalse(plugin.Settings.GameDebugLogging["assettocorsa"]);
             Assert.IsFalse(plugin.Settings.GameDebugLogging["assettocorsacompetizione"]);
             Assert.IsFalse(plugin.Settings.GameDebugLogging["iracing"]);
             Assert.IsFalse(plugin.Settings.GameDebugLogging["lmu"]);
+            Assert.IsFalse(plugin.Settings.GameDebugLogging["rbr"]);
         }
 
         [TestMethod]

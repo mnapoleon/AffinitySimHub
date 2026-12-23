@@ -546,6 +546,20 @@
                     </DataTemplate.Triggers>
                 </DataTemplate>
 
+                <DataTemplate DataType="{x:Type local:AffinityGamesTab}">
+                    <Grid DataContext="{Binding DataContext, ElementName=Root}">
+                        <ContentPresenter Content="{Binding SelectedGameTab}" />
+                        <TextBlock x:Name="NoGames" Visibility="Collapsed" Margin="16,24"
+                                   Text="Drive a supported game to see its tracks and cars here."
+                                   TextWrapping="Wrap" Style="{StaticResource Caption}" />
+                    </Grid>
+                    <DataTemplate.Triggers>
+                        <DataTrigger Binding="{Binding DataContext.SelectedGameTab, ElementName=Root}" Value="{x:Null}">
+                            <Setter TargetName="NoGames" Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                    </DataTemplate.Triggers>
+                </DataTemplate>
+
                 <DataTemplate DataType="{x:Type local:GameDistanceTab}">
                     <DataTemplate.Resources>
                         <DataTemplate x:Key="EntryName">
@@ -580,18 +594,29 @@
                         <Border Grid.ColumnSpan="3" Style="{StaticResource TabBanner}">
                             <Grid>
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="3*" />
+                                    <ColumnDefinition Width="3.8*" />
                                     <ColumnDefinition Width="2.4*" />
                                     <ColumnDefinition Width="2*" />
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <DockPanel Margin="0,0,12,0" VerticalAlignment="Center">
-                                    <Image Source="{Binding GameLogo}" MaxWidth="96" MaxHeight="62" Margin="0,0,12,0"
+                                    <Image Source="{Binding GameLogo}" MaxWidth="76" MaxHeight="62" Margin="0,0,12,0"
                                            Stretch="Uniform" Visibility="{Binding HasGameLogo, Converter={StaticResource VisibleIf}}" />
                                     <StackPanel VerticalAlignment="Center">
                                         <TextBlock Text="ALL TIME" Foreground="#9ADFFF" FontSize="12" FontWeight="SemiBold" />
-                                        <TextBlock Text="{Binding GameName}" TextWrapping="Wrap" FontSize="19" FontWeight="SemiBold" />
+                                        <ComboBox x:Name="GamePicker" Margin="0,4,0,0" MinHeight="32"
+                                                  FontSize="16" FontWeight="SemiBold" BorderBrush="#56C9FC"
+                                                  ItemsSource="{Binding DataContext.GameOptions, ElementName=Root}"
+                                                  SelectedValuePath="Key" TextSearch.TextPath="DisplayName"
+                                                  SelectedValue="{Binding DataContext.SelectedGameName, ElementName=Root, Mode=TwoWay}"
+                                                  IsSynchronizedWithCurrentItem="False" AutomationProperties.Name="Game">
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding DisplayName}" TextWrapping="Wrap" />
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
                                     </StackPanel>
                                 </DockPanel>
                                 <Border Grid.Column="1" Style="{StaticResource Divider}">

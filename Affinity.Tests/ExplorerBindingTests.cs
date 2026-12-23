@@ -17,6 +17,71 @@ namespace Affinity.Tests
     public class ExplorerBindingTests
     {
         [TestMethod]
+        public void Games_DropdownKeepsSelectionAndPerGameFiltersAcrossRefreshes()
+        {
+            RunOnSta(() =>
+            {
+                var plugin = new AffinityPlugin();
+                Assert.AreEqual(3, plugin.TopLevelTabs.Count);
+                var games = plugin.TopLevelTabs[1];
+                plugin.SelectedTopLevelTab = games;
+                using (var host = new HwndSource(new HwndSourceParameters("Game picker", 900, 680) { WindowStyle = 0 }))
+                {
+                    var view = plugin.GetWPFSettingsControl(null);
+                    host.RootVisual = view;
+                    void Layout()
+                    {
+                        view.UpdateLayout();
+                        view.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                    }
+                    ComboBox Picker() => Descendants<ComboBox>(view).Single(c => c.Name == "GamePicker");
+                    ComboBox Period() => Descendants<ComboBox>(view).Single(c =>
+                        ReferenceEquals(c.ItemsSource, plugin.SelectedGameTab.TimePeriodFilterOptions));
+                    void Refresh(params string[] names)
+                    {
+                        var rows = names.Select(name => new DistanceSummary
+                        {
+                            GameName = name, TrackNameWithConfig = "spa", CarModel = "BMW", TotalDistanceKm = 10
+                        });
+                        AffinityOverviewSummaryTests.InvokeApplySummarySnapshot(plugin,
+                            AffinitySummaryBuilder.BuildSnapshot(rows, false, null), null);
+                        Layout();
+                    }
+
+                    Layout();
+                    Assert.IsTrue(Descendants<TextBlock>(view).Any(t => t.Name == "NoGames" && t.IsVisible));
+                    Refresh("AssettoCorsa", "iRacing");
+                    Assert.AreEqual("AssettoCorsa", Picker().SelectedValue);
+                    Assert.AreEqual(2, Picker().Items.Count);
+                    Period().SelectedIndex = 3;
+                    Picker().SelectedIndex = 1;
+                    Layout();
+                    Assert.AreEqual("iRacing", plugin.SelectedGameTab.GameName);
+                    Assert.AreEqual(0, Period().SelectedIndex);
+                    Assert.IsNotNull(plugin.SelectedGameTab.Explorer.Selected);
+                    var choices = Picker().ItemsSource;
+                    Refresh("AssettoCorsa", "iRacing");
+                    Assert.AreSame(choices, Picker().ItemsSource, "A totals update should leave the game list intact.");
+                    Refresh("AssettoCorsa", "Automobilista2", "iRacing");
+                    Assert.AreSame(games, plugin.SelectedTopLevelTab);
+                    Assert.AreEqual("iRacing", Picker().SelectedValue);
+                    Assert.AreEqual(3, Picker().Items.Count);
+                    Picker().SelectedIndex = 0;
+                    Layout();
+                    Assert.AreEqual(3, Period().SelectedIndex);
+                    Assert.IsNull(plugin.SelectedGameTab.Explorer.Selected);
+                    Refresh("AssettoCorsaCompetizione");
+                    Assert.AreEqual("AssettoCorsaCompetizione", Picker().SelectedValue);
+                    var label = Descendants<TextBlock>(Picker()).Single(t => t.Text == "Assetto Corsa Competizione");
+                    Assert.IsTrue(label.IsVisible && label.ActualWidth > 0 && label.ActualWidth <= Picker().ActualWidth);
+                    Refresh();
+                    Assert.IsNull(plugin.SelectedGameTab);
+                    Assert.IsTrue(Descendants<TextBlock>(view).Any(t => t.Name == "NoGames" && t.IsVisible));
+                }
+            });
+        }
+
+        [TestMethod]
         public void Explorer_BoundsLongListsAndResetsAnEmptyPeriod()
         {
             RunOnSta(VerifyExplorerBindings);
@@ -156,7 +221,7 @@ namespace Affinity.Tests
             var plugin = new AffinityPlugin();
             AffinityOverviewSummaryTests.InvokeApplySummarySnapshot(plugin, snapshot, null);
             var tab = snapshot.GameTabs.Single();
-            plugin.SelectedTopLevelTab = tab;
+            plugin.SelectedTopLevelTab = plugin.TopLevelTabs[1];
 
             // A non-visible presentation source lets the real Loaded and selection events run.
             using (var host = new HwndSource(new HwndSourceParameters("Explorer tests", 900, 820) { WindowStyle = 0 }))

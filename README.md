@@ -30,8 +30,8 @@ The current SimHub UI includes:
 - a game explorer with period totals, share of driving, and ranked track and car combinations
 - Driving Patterns with observations, charts, and previous-period comparisons
 - one Period selector for the Affinity game explorer and Driving Patterns
-- per-game tabs with the game logo and name beside all-time distance and driving time
-- a track and car explorer on each game tab
+- a Games tab with a game dropdown beside the logo and all-time totals
+- a track and car explorer for the selected game
 - per-game period, sort, and top-count filters with a clear action
 
 ## Supported Games
@@ -153,7 +153,7 @@ That snapshot produces:
 
 - all-games total distance
 - all-games total used time
-- per-game tabs
+- per-game totals in the Games tab
 - per-game top track and top car summaries
 - featured cross-game summaries for game, track, and car
 
@@ -165,7 +165,7 @@ This separation is useful because:
 
 ### Affinity game explorer
 
-The Affinity header always shows all-time totals. **Period** controls both the game explorer and Driving Patterns. It defaults to **All time** and also offers **This month**, **Last month**, **Last 7 days**, **Last 30 days**, **Last 90 days**, and **This year**. Each game's own tab keeps its independent filters.
+The Affinity header always shows all-time totals. **Period** controls both the game explorer and Driving Patterns. It defaults to **All time** and also offers **This month**, **Last month**, **Last 7 days**, **Last 30 days**, **Last 90 days**, and **This year**. The Games tab keeps independent filters for each game.
 
 **Rank by** orders games and their track and car combinations by distance or driving time. The ring shows the selected game's share of that metric across all games in the chosen period. Each bar below it shows a combination's share within that game.
 
@@ -329,17 +329,17 @@ Affinity resolves its runtime data under `PluginsData\Affinity\` and migrates ol
 
 The plugin uses `IWPFSettingsV2` and a WPF-based settings view.
 
-The Affinity and game tabs share the following features.
+The plugin has three tabs. **Affinity** shows the overview.
 
 - live tracking status with current game, car, and track context
 - current-session and current-context distance totals
 - all-time totals and a game explorer with selectable periods
 - Driving Patterns observations, game and track shares, and weekday charts
 - full-width trend lines below the values and previous-period comparisons for distance, session count, and median session duration
-- per-game tabs for track/car detail
-- a cumulative distance and driving-time card at the top of each game's tab
-- current-tab track/car cross-filtering
-- current-tab track/car search, period, sort order, and result limit controls
+
+Open **Games** and choose a game from the dropdown in the **All time** banner. The list includes games with recorded history. If two histories share a display name, the dropdown includes their telemetry names to tell them apart.
+
+The banner shows the selected game's all-time totals. Use **Tracks** or **Cars** to explore that game. Switching games, visiting another tab, or refreshing the data keeps each game's search, selection, period, sort order, and result limit during the session. If the selected game disappears, Affinity selects the first available game.
 
 The Settings tab shows the plugin version and database path in the header. Choose **Kilometers** or **Miles** to refresh the distance displays immediately. Turn on **Log telemetry** to select games in the per-game logging panel. Turning logging off preserves those selections.
 

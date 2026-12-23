@@ -1,5 +1,5 @@
-using System.Collections.ObjectModel;
 using System.Collections.Generic;
+using System.Linq;
 using Affinity;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -21,9 +21,9 @@ namespace Affinity.Tests
                 SelectedSortModeKey = GameDistanceTab.SortByTimeDriven,
                 SelectedResultLimitKey = GameDistanceTab.ResultLimitTop5
             };
-            plugin.GameTabs.Add(previous);
-            plugin.TopLevelTabs.Insert(1, previous);
-            plugin.SelectedTopLevelTab = previous;
+            AffinityOverviewSummaryTests.InvokeApplySummarySnapshot(plugin,
+                new AffinitySummarySnapshot { GameTabs = { previous } }, null);
+            plugin.SelectedTopLevelTab = plugin.TopLevelTabs[1];
             var refreshed = new GameDistanceTab { GameName = "iRacing" };
             var summary = new AffinitySummarySnapshot { GameTabs = new List<GameDistanceTab> { refreshed } };
             if (structureChanges) summary.GameTabs.Insert(0, new GameDistanceTab { GameName = "Assetto Corsa" });
@@ -31,7 +31,7 @@ namespace Affinity.Tests
 
             AffinityOverviewSummaryTests.InvokeApplySummarySnapshot(plugin, summary, pattern);
 
-            Assert.AreSame(refreshed, plugin.SelectedTopLevelTab);
+            Assert.AreSame(plugin.TopLevelTabs[1], plugin.SelectedTopLevelTab);
             Assert.AreSame(refreshed, plugin.SelectedGameTab);
             Assert.AreEqual(GameDistanceTab.TimePeriodLast30Days, refreshed.SelectedTimePeriodFilterKey);
             Assert.AreEqual(GameDistanceTab.SortByTimeDriven, refreshed.SelectedSortModeKey);
@@ -46,19 +46,20 @@ namespace Affinity.Tests
             var before = ExplorerSnapshot(1, true, false);
             AffinityOverviewSummaryTests.InvokeApplySummarySnapshot(plugin, before, null);
             var first = before.GameTabs.Find(t => t.GameName == "iRacing");
-            plugin.SelectedTopLevelTab = first;
+            plugin.SelectedTopLevelTab = plugin.TopLevelTabs[1];
+            plugin.SelectedGameName = first.GameName;
             first.BrowseCars = true;
             first.ExplorerSearch = "BMW";
             first.ExplorerSelectedKey = "BMW M8";
             var other = before.GameTabs.Find(t => t.GameName == "Assetto Corsa");
-            plugin.SelectedTopLevelTab = other;
+            plugin.SelectedGameName = other.GameName;
             other.ExplorerSearch = "spa";
 
             var after = ExplorerSnapshot(1, true, true);
             AffinityOverviewSummaryTests.InvokeApplySummarySnapshot(plugin, after, null);
             Assert.AreEqual("spa", plugin.SelectedGameTab.ExplorerSearch);
             Assert.IsFalse(plugin.SelectedGameTab.BrowseCars);
-            plugin.SelectedTopLevelTab = after.GameTabs.Find(t => t.GameName == "iRacing");
+            plugin.SelectedGameName = "iRacing";
             Assert.AreEqual("BMW", plugin.SelectedGameTab.ExplorerSearch);
             Assert.AreEqual("BMW M8", plugin.SelectedGameTab.ExplorerSelectedKey);
             Assert.AreEqual(1 / 1.609344, plugin.SelectedGameTab.Explorer.Selected.DistanceDisplay, 1e-6);
@@ -74,7 +75,7 @@ namespace Affinity.Tests
             var before = ExplorerSnapshot(1, false, false);
             AffinityOverviewSummaryTests.InvokeApplySummarySnapshot(plugin, before, null);
             var previous = before.GameTabs[0];
-            plugin.SelectedTopLevelTab = previous;
+            plugin.SelectedTopLevelTab = plugin.TopLevelTabs[1];
             previous.BrowseCars = true;
             previous.ExplorerSearch = "BMW";
             previous.ExplorerSelectedKey = "BMW M8";
@@ -83,7 +84,7 @@ namespace Affinity.Tests
             var after = ExplorerSnapshot(4, structureChanges, false);
             AffinityOverviewSummaryTests.InvokeApplySummarySnapshot(plugin, after, null);
             var refreshed = after.GameTabs.Find(t => t.GameName == "iRacing");
-            Assert.AreSame(refreshed, plugin.SelectedTopLevelTab);
+            Assert.AreSame(refreshed, plugin.SelectedGameTab);
             Assert.IsTrue(refreshed.BrowseCars);
             Assert.AreEqual("BMW", refreshed.ExplorerSearch);
             Assert.AreEqual("BMW M8", refreshed.Explorer.Selected.Key);
@@ -116,102 +117,65 @@ namespace Affinity.Tests
                 SelectedSortModeKey = GameDistanceTab.SortByTimeDriven,
                 SelectedResultLimitKey = GameDistanceTab.ResultLimitTop5
             };
-            plugin.GameTabs.Add(selected);
-            plugin.TopLevelTabs.Insert(1, selected);
-            plugin.SelectedTopLevelTab = selected;
+            AffinityOverviewSummaryTests.InvokeApplySummarySnapshot(plugin,
+                new AffinitySummarySnapshot { GameTabs = { selected } }, null);
+            plugin.SelectedTopLevelTab = plugin.TopLevelTabs[1];
             plugin.ApplyOverviewPeriod(GameDistanceTab.TimePeriodLast7Days);
 
             Assert.AreSame(selected, plugin.GameTabs[0]);
-            Assert.AreSame(selected, plugin.SelectedTopLevelTab);
+            Assert.AreSame(selected, plugin.SelectedGameTab);
             Assert.AreEqual(GameDistanceTab.TimePeriodLast30Days, selected.SelectedTimePeriodFilterKey);
             Assert.AreEqual(GameDistanceTab.SortByTimeDriven, selected.SelectedSortModeKey);
             Assert.AreEqual(GameDistanceTab.ResultLimitTop5, selected.SelectedResultLimitKey);
         }
 
         [TestMethod]
-        public void CanReuseTopLevelTabStructure_ReturnsTrueWhenGameTabsMatchByName()
+        public void Games_DistinguishesSeparateHistoriesWithTheSameProfile()
         {
-            GameDistanceTab[] existingTabs =
+            var plugin = new AffinityPlugin();
+            var snapshot = AffinitySummaryBuilder.BuildSnapshot(new[]
             {
-                new GameDistanceTab { GameName = "Assetto Corsa" },
-                new GameDistanceTab { GameName = "iRacing" }
-            };
-            GameDistanceTab[] refreshedTabs =
-            {
-                new GameDistanceTab { GameName = "Assetto Corsa", TotalDistanceDisplay = 12.3, GameLogoPath = @"C:\SimHub\Logos\244210.jpg" },
-                new GameDistanceTab { GameName = "iRacing", TotalDistanceDisplay = 45.6, GameLogoPath = @"C:\SimHub\Logos\iRacing.jpg" }
-            };
+                new DistanceSummary { GameName = "RRRE", TotalDistanceKm = 5 },
+                new DistanceSummary { GameName = "R3E", TotalDistanceKm = 2 },
+                new DistanceSummary { GameName = "AssettoCorsaCompetizione", TotalDistanceKm = 9 }
+            }, false, null);
+            AffinityOverviewSummaryTests.InvokeApplySummarySnapshot(plugin, snapshot, null);
 
-            bool canReuse = AffinityPlugin.CanReuseTopLevelTabStructure(existingTabs, refreshedTabs);
-
-            Assert.IsTrue(canReuse);
+            Assert.AreEqual("Assetto Corsa Competizione", plugin.GameOptions.Single(o => o.Key == "AssettoCorsaCompetizione").DisplayName);
+            Assert.AreEqual(3, plugin.GameOptions.Select(o => o.DisplayName).Distinct().Count());
+            plugin.SelectedGameName = "R3E";
+            Assert.AreEqual(2d, plugin.SelectedGameTab.TotalDistanceKm);
+            plugin.SelectedGameName = "RRRE";
+            Assert.AreEqual(5d, plugin.SelectedGameTab.TotalDistanceKm);
         }
 
         [TestMethod]
-        public void ReplaceGameTabsInCollections_PreservesOverviewAndSettingsTabs()
+        public void Games_RefreshWhileInSettingsPreservesSelectionOrFallsBackToFirstAvailableGame()
         {
-            AffinityOverviewTab overviewTab = new AffinityOverviewTab();
-            AffinitySettingsTab settingsTab = new AffinitySettingsTab();
-            ObservableCollection<GameDistanceTab> gameTabs = new ObservableCollection<GameDistanceTab>
-            {
-                new GameDistanceTab { GameName = "Assetto Corsa", TotalDistanceDisplay = 10.0 },
-                new GameDistanceTab { GameName = "iRacing", TotalDistanceDisplay = 20.0 }
-            };
-            ObservableCollection<object> topLevelTabs = new ObservableCollection<object>
-            {
-                overviewTab,
-                gameTabs[0],
-                gameTabs[1],
-                settingsTab
-            };
-            GameDistanceTab[] refreshedTabs =
-            {
-                new GameDistanceTab { GameName = "Assetto Corsa", TotalDistanceDisplay = 12.3, GameLogoPath = @"C:\SimHub\Logos\244210.jpg" },
-                new GameDistanceTab { GameName = "iRacing", TotalDistanceDisplay = 45.6, GameLogoPath = @"C:\SimHub\Logos\iRacing.jpg" }
-            };
+            var plugin = new AffinityPlugin();
+            var overview = plugin.TopLevelTabs[0];
+            var games = plugin.TopLevelTabs[1];
+            var settings = plugin.TopLevelTabs[2];
+            Assert.IsInstanceOfType(overview, typeof(AffinityOverviewTab));
+            Assert.IsInstanceOfType(settings, typeof(AffinitySettingsTab));
+            Assert.AreSame(overview, plugin.SelectedTopLevelTab);
 
-            AffinityPlugin.ReplaceGameTabsInCollections(gameTabs, topLevelTabs, refreshedTabs);
+            AffinityOverviewSummaryTests.InvokeApplySummarySnapshot(plugin, ExplorerSnapshot(1, true, false), null);
+            Assert.AreEqual("Assetto Corsa", plugin.SelectedGameTab.GameName);
+            plugin.SelectedTopLevelTab = games;
+            plugin.SelectedGameName = "iRacing";
+            plugin.SelectedTopLevelTab = settings;
+            AffinityOverviewSummaryTests.InvokeApplySummarySnapshot(plugin, ExplorerSnapshot(4, true, false), null);
+            Assert.AreSame(settings, plugin.SelectedTopLevelTab);
+            Assert.AreEqual("iRacing", plugin.SelectedGameTab.GameName);
+            Assert.AreEqual(7d, plugin.SelectedGameTab.TotalDistanceKm);
 
-            Assert.AreSame(overviewTab, topLevelTabs[0]);
-            Assert.AreSame(settingsTab, topLevelTabs[3]);
-            Assert.AreSame(refreshedTabs[0], gameTabs[0]);
-            Assert.AreSame(refreshedTabs[0], topLevelTabs[1]);
-            Assert.AreEqual(@"C:\SimHub\Logos\244210.jpg", gameTabs[0].GameLogoPath);
-            Assert.AreSame(refreshedTabs[1], gameTabs[1]);
-            Assert.AreSame(refreshedTabs[1], topLevelTabs[2]);
-            Assert.AreEqual(@"C:\SimHub\Logos\iRacing.jpg", gameTabs[1].GameLogoPath);
-        }
-
-        [TestMethod]
-        public void ResolveSelectedTopLevelTab_PreservesSelectedGameTabByGameName()
-        {
-            AffinityOverviewTab overviewTab = new AffinityOverviewTab();
-            AffinitySettingsTab settingsTab = new AffinitySettingsTab();
-            GameDistanceTab previouslySelectedTab = new GameDistanceTab { GameName = "iRacing" };
-            ObservableCollection<GameDistanceTab> refreshedTabs = new ObservableCollection<GameDistanceTab>
-            {
-                new GameDistanceTab { GameName = "Assetto Corsa" },
-                new GameDistanceTab { GameName = "iRacing" }
-            };
-
-            object selectedTab = AffinityPlugin.ResolveSelectedTopLevelTab(previouslySelectedTab, refreshedTabs, overviewTab, settingsTab);
-
-            Assert.AreSame(refreshedTabs[1], selectedTab);
-        }
-
-        [TestMethod]
-        public void ResolveSelectedTopLevelTab_PreservesOverviewTabSelection()
-        {
-            AffinityOverviewTab overviewTab = new AffinityOverviewTab();
-            AffinitySettingsTab settingsTab = new AffinitySettingsTab();
-            ObservableCollection<GameDistanceTab> refreshedTabs = new ObservableCollection<GameDistanceTab>
-            {
-                new GameDistanceTab { GameName = "Assetto Corsa" }
-            };
-
-            object selectedTab = AffinityPlugin.ResolveSelectedTopLevelTab(overviewTab, refreshedTabs, overviewTab, settingsTab);
-
-            Assert.AreSame(overviewTab, selectedTab);
+            plugin.SelectedTopLevelTab = games;
+            plugin.SelectedGameName = "Assetto Corsa";
+            AffinityOverviewSummaryTests.InvokeApplySummarySnapshot(plugin, ExplorerSnapshot(1, false, false), null);
+            Assert.AreSame(games, plugin.SelectedTopLevelTab);
+            Assert.AreEqual("iRacing", plugin.SelectedGameTab.GameName);
+            CollectionAssert.AreEqual(new[] { overview, games, settings }, plugin.TopLevelTabs.ToArray());
         }
     }
 }

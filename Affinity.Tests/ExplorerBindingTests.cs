@@ -19,12 +19,116 @@ namespace Affinity.Tests
         [TestMethod]
         public void Explorer_BoundsLongListsAndResetsAnEmptyPeriod()
         {
+            RunOnSta(VerifyExplorerBindings);
+        }
+
+        [TestMethod]
+        public void Overview_SelectionAndSharesFollowRankingAndOneSharedPeriod()
+        {
+            RunOnSta(() =>
+            {
+                var plugin = new AffinityPlugin();
+                var snapshot = AffinitySummaryBuilder.BuildSnapshot(new[]
+                {
+                    new DistanceSummary { GameName = "iRacing", TotalDistanceKm = 30, UsedTime = 10 },
+                    new DistanceSummary { GameName = "Assetto Corsa", TotalDistanceKm = 10, UsedTime = 90 }
+                }, false, null);
+                var patterns = new AffinityPatternSnapshot
+                {
+                    HasSufficientData = true,
+                    DistanceShares = new[] { new OverviewShareRow { Label = "iRacing" } },
+                    TimeShares = new[] { new OverviewShareRow { Label = "Assetto Corsa" } }
+                };
+                AffinityOverviewSummaryTests.InvokeApplySummarySnapshot(plugin, snapshot, patterns);
+                var overview = plugin.TopLevelTabs.OfType<AffinityOverviewTab>().Single();
+                plugin.SelectedTopLevelTab = overview;
+                using (var host = new HwndSource(new HwndSourceParameters("Overview tests", 720, 640) { WindowStyle = 0 }))
+                {
+                    var view = plugin.GetWPFSettingsControl(null);
+                    host.RootVisual = view;
+                    view.UpdateLayout();
+                    view.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                    var list = Descendants<ListBox>(view).Single();
+                    Assert.AreEqual("iRacing", list.SelectedValue);
+                    list.SelectedIndex = 1;
+                    var sort = Descendants<ComboBox>(view).Single(c => ReferenceEquals(c.ItemsSource, overview.SortOptions));
+                    sort.SelectedIndex = 1;
+                    view.UpdateLayout();
+                    Assert.AreEqual("Assetto Corsa", list.SelectedValue);
+                    Assert.AreEqual(0, list.SelectedIndex);
+                    Assert.AreEqual(90d, Descendants<ExplorerShareRing>(view).Single().SharePercent.Value);
+                    var shares = Descendants<ItemsControl>(view).Single(c => c.Name == "GameShares");
+                    Assert.AreSame(patterns.TimeShares, shares.ItemsSource);
+                    var tracks = Descendants<RadioButton>(view).Single(c => c.Name == "TrackShareMode");
+                    tracks.IsChecked = true;
+                    view.UpdateLayout();
+                    var panels = Descendants<StackPanel>(view).ToArray();
+                    Assert.AreEqual(Visibility.Collapsed, panels.Single(p => p.Name == "GameSharePanel").Visibility);
+                    Assert.AreEqual(Visibility.Visible, panels.Single(p => p.Name == "TrackSharePanel").Visibility);
+                    var period = Descendants<ComboBox>(view).Single(c => ReferenceEquals(c.ItemsSource, overview.PeriodOptions));
+                    Assert.AreEqual(2, Descendants<ComboBox>(view).Count(), "Only Period and Rank by should remain.");
+                    Assert.IsTrue(Descendants<TextBlock>(view).Any(t => t.Text == "All-time session trends"));
+                    period.SelectedIndex = 3;
+                    Assert.IsNull(overview.SelectedGame);
+                    Assert.AreNotSame(patterns, plugin.DrivingPatternSnapshot);
+                    Assert.IsFalse(plugin.DrivingPatternSnapshot.HasSufficientData);
+                    var emptyPeriod = plugin.DrivingPatternSnapshot;
+                    period.SelectedIndex = 0;
+                    Assert.AreEqual("Assetto Corsa", overview.SelectedGameName);
+                    Assert.AreNotSame(emptyPeriod, plugin.DrivingPatternSnapshot);
+                    Assert.AreSame(overview, plugin.SelectedTopLevelTab);
+                }
+            });
+        }
+
+        [TestMethod]
+        public void Settings_UnitChangesKeepTabAndPerGameLoggingSelection()
+        {
+            RunOnSta(() =>
+            {
+                var plugin = new AffinityPlugin();
+                plugin.RefreshDistanceSummaries();
+                var settings = plugin.TopLevelTabs.OfType<AffinitySettingsTab>().Single();
+                plugin.SelectedTopLevelTab = settings;
+                using (var host = new HwndSource(new HwndSourceParameters("Settings tests", 900, 540) { WindowStyle = 0 }))
+                {
+                    var view = plugin.GetWPFSettingsControl(null);
+                    host.RootVisual = view;
+                    view.UpdateLayout();
+                    view.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                    var units = Descendants<RadioButton>(view).ToArray();
+                    Assert.AreEqual(2, units.Length);
+                    Assert.IsTrue(units[0].IsChecked == true);
+                    var games = Descendants<ItemsControl>(view).Single(c => ReferenceEquals(c.ItemsSource, plugin.GameDebugLoggingOptions));
+                    Assert.IsFalse(games.IsEnabled);
+                    var logging = Descendants<CheckBox>(view).Single(c => !(c.DataContext is GameDebugLoggingOption));
+                    logging.SetCurrentValue(CheckBox.IsCheckedProperty, true);
+                    Assert.IsTrue(games.IsEnabled);
+                    var game = Descendants<CheckBox>(games).First();
+                    string key = ((GameDebugLoggingOption)game.DataContext).SettingsKey;
+                    game.SetCurrentValue(CheckBox.IsCheckedProperty, true);
+
+                    units[1].SetCurrentValue(RadioButton.IsCheckedProperty, true);
+                    view.UpdateLayout();
+                    Assert.AreEqual("mi", plugin.DistanceUnitLabel);
+                    Assert.AreSame(settings, plugin.SelectedTopLevelTab);
+                    Assert.IsTrue(plugin.Settings.GameDebugLogging[key]);
+                    Assert.IsTrue(Descendants<CheckBox>(games).First().IsChecked == true);
+                    units[0].SetCurrentValue(RadioButton.IsCheckedProperty, true);
+                    Assert.AreEqual("km", plugin.DistanceUnitLabel);
+                    Assert.IsTrue(units[1].IsChecked == false);
+                }
+            });
+        }
+
+        private static void RunOnSta(Action verify)
+        {
             ExceptionDispatchInfo failure = null;
             var thread = new Thread(() =>
             {
                 try
                 {
-                    VerifyExplorerBindings();
+                    verify();
                 }
                 catch (Exception error)
                 {

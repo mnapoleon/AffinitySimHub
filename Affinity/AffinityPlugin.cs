@@ -47,18 +47,9 @@ namespace Affinity
         private const double SaveThresholdUsedTimeSeconds = 30.0;
         private const double MinimumPersistedSessionMeters = 1.0;
         private const double MaxCountedTelemetryGapSeconds = 5.0;
-        public const string PatternRangeLast30Days = "Last30Days";
-        public const string PatternRangeLast90Days = "Last90Days";
-        public const string PatternRangeThisYear = "ThisYear";
         private static readonly string Version = ResolvePluginVersion();
         private static readonly AffinityGameProfileRegistry DefaultGameProfiles =
             AffinityGameProfileRegistry.CreateDefault();
-        private static readonly IReadOnlyList<GameTabFilterOption> PatternRangeOptionsValue = new List<GameTabFilterOption>
-        {
-            new GameTabFilterOption(PatternRangeLast30Days, "Last 30 days"),
-            new GameTabFilterOption(PatternRangeLast90Days, "Last 90 days"),
-            new GameTabFilterOption(PatternRangeThisYear, "This year")
-        };
         private static readonly string[] GameDataDebugMemberNames =
         {
             "IsGameReplay",
@@ -158,7 +149,6 @@ namespace Affinity
         private object _selectedTopLevelTab;
         private GameDistanceTab _selectedGameTab;
         private readonly Dictionary<string, ImageSource> _gameLogoCache = new Dictionary<string, ImageSource>(StringComparer.OrdinalIgnoreCase);
-        private string _selectedPatternRangeKey = PatternRangeLast30Days;
         private AffinityPatternSnapshot _drivingPatternSnapshot = new AffinityPatternSnapshot();
         private Guid _activeSessionId = Guid.Empty;
         private string _activeContextKey = string.Empty;
@@ -202,6 +192,25 @@ namespace Affinity
         public string LeftMenuTitle => "Affinity";
 
         public string DatabasePath => _databasePath;
+
+        public bool DisplayInMiles
+        {
+            get => Settings.DisplayInMiles;
+            set
+            {
+                if (Settings.DisplayInMiles == value)
+                    return;
+
+                Settings.DisplayInMiles = value;
+                RefreshDisplaySettings();
+            }
+        }
+
+        public bool DisplayInKilometers
+        {
+            get => !DisplayInMiles;
+            set => DisplayInMiles = !value;
+        }
 
         public bool IsDebugLoggingEnabled
         {
@@ -249,8 +258,6 @@ namespace Affinity
         public AffinityTopSummarySection OverallTopSummarySection { get; private set; } =
             new AffinityTopSummarySection { Header = "Top Overall" };
 
-        public IReadOnlyList<GameTabFilterOption> PatternRangeOptions => PatternRangeOptionsValue;
-
         public ObservableCollection<object> TopLevelTabs { get; } = new ObservableCollection<object>();
 
         public ObservableCollection<GameDebugLoggingOption> GameDebugLoggingOptions { get; } = new ObservableCollection<GameDebugLoggingOption>();
@@ -296,22 +303,6 @@ namespace Affinity
                 }
 
                 _featuredCarSummary = value;
-                OnPropertyChanged();
-            }
-        }
-
-        public string SelectedPatternRangeKey
-        {
-            get => _selectedPatternRangeKey;
-            set
-            {
-                string normalizedValue = NormalizePatternRangeKey(value);
-                if (string.Equals(_selectedPatternRangeKey, normalizedValue, StringComparison.Ordinal))
-                {
-                    return;
-                }
-
-                _selectedPatternRangeKey = normalizedValue;
                 OnPropertyChanged();
             }
         }
@@ -1372,17 +1363,19 @@ namespace Affinity
                 tryResolveGameLogoPath: TryResolveGameLogoPath,
                 tryResolveGameLogo: TryLoadGameLogo,
                 gameProfiles: _gameProfiles);
-            AffinityPatternSnapshot patternSnapshot = refreshHistory ? BuildPatternSnapshot(DateTime.Now) : null;
+            DateTime reference = DateTime.Now;
+            AffinityPatternSnapshot patternSnapshot = refreshHistory ? BuildPatternSnapshot(_overviewTab.PeriodKey, reference) : null;
             ExecuteOnUiThread(() =>
             {
                 ApplySummarySnapshot(snapshot, refreshHistory ? patternSnapshot : DrivingPatternSnapshot);
                 if (refreshHistory)
                 {
-                    // Refresh is on Overview, where there is no selected game. Share a query per range.
-                    foreach (var group in GameTabs.Where(t => t.SelectedTimePeriodFilterKey != GameDistanceTab.TimePeriodAllTime)
-                        .GroupBy(t => t.SelectedTimePeriodFilterKey))
+                    // Include the overview in the same history query when periods match.
+                    var byPeriod = GameTabs.ToLookup(tab => tab.SelectedTimePeriodFilterKey);
+                    var periods = byPeriod.Select(group => group.Key).Append(_overviewTab.PeriodKey).Distinct();
+                    foreach (string period in periods.Where(key => key != GameDistanceTab.TimePeriodAllTime))
                     {
-                        ApplyGameTabPeriod(group.Key, group);
+                        ApplyGameTabPeriod(period, byPeriod[period], reference, includeOverview: period == _overviewTab.PeriodKey);
                     }
                 }
             });
@@ -1401,13 +1394,23 @@ namespace Affinity
                 return;
             }
 
-            ApplyGameTabPeriod(selectedTab.SelectedTimePeriodFilterKey, new[] { selectedTab });
+            ApplyGameTabPeriod(selectedTab.SelectedTimePeriodFilterKey, new[] { selectedTab }, DateTime.Now);
         }
 
-        private void ApplyGameTabPeriod(string periodKey, IEnumerable<GameDistanceTab> tabs)
+        internal void ApplyOverviewPeriod(string periodKey)
         {
-            if (!TryGetGameTabTimePeriodUtcRange(periodKey, DateTime.Now, out DateTime? startUtc, out DateTime? endUtc))
+            DateTime reference = DateTime.Now;
+            var patterns = BuildPatternSnapshot(periodKey, reference);
+            ApplyGameTabPeriod(periodKey, Array.Empty<GameDistanceTab>(), reference, includeOverview: true);
+            DrivingPatternSnapshot = patterns;
+        }
+
+        private void ApplyGameTabPeriod(string periodKey, IEnumerable<GameDistanceTab> tabs, DateTime reference, bool includeOverview = false)
+        {
+            if (!TryGetGameTabTimePeriodUtcRange(periodKey, reference, out DateTime? startUtc, out DateTime? endUtc))
             {
+                if (includeOverview)
+                    _overviewTab.SetGames(GameDistanceTab.TimePeriodAllTime, GameTabs);
                 foreach (var tab in tabs)
                     tab.SetTimePeriodSummaries(tab.RawSummaries);
                 return;
@@ -1416,20 +1419,16 @@ namespace Affinity
             var games = tabs.ToDictionary(t => t.GameName, StringComparer.OrdinalIgnoreCase);
             var rows = _sqliteRepository?.GetGameDistanceSummaries(startUtc, endUtc) ?? new List<DistanceSummary>();
             var periods = AffinitySummaryBuilder.BuildSnapshot(
-                rows.Where(r => games.ContainsKey(r.GameName)),
+                rows.Where(r => includeOverview || games.ContainsKey(r.GameName)),
                 Settings.DisplayInMiles, _assettoCorsaTrackMap, gameProfiles: _gameProfiles)
                 .GameTabs.ToDictionary(t => t.GameName, StringComparer.OrdinalIgnoreCase);
+            if (includeOverview)
+                _overviewTab.SetGames(periodKey, periods.Values);
             foreach (var tab in games.Values)
             {
                 periods.TryGetValue(tab.GameName, out GameDistanceTab period);
                 tab.SetTimePeriodSummaries(period?.RawSummaries ?? Enumerable.Empty<DistanceSummary>());
             }
-        }
-
-        internal void ApplySelectedPatternRange()
-        {
-            AffinityPatternSnapshot snapshot = BuildPatternSnapshot(DateTime.Now);
-            ExecuteOnUiThread(() => DrivingPatternSnapshot = snapshot);
         }
 
         internal static bool TryGetGameTabTimePeriodUtcRange(
@@ -1448,7 +1447,7 @@ namespace Affinity
             {
                 case GameDistanceTab.TimePeriodThisMonth:
                     localStart = new DateTime(localReference.Year, localReference.Month, 1, 0, 0, 0, DateTimeKind.Local);
-                    localEnd = localStart.AddMonths(1);
+                    localEnd = localReference;
                     break;
                 case GameDistanceTab.TimePeriodLastMonth:
                     localEnd = new DateTime(localReference.Year, localReference.Month, 1, 0, 0, 0, DateTimeKind.Local);
@@ -1462,9 +1461,13 @@ namespace Affinity
                     localStart = localReference.AddDays(-30);
                     localEnd = localReference;
                     break;
+                case AffinityOverviewTab.TimePeriodLast90Days:
+                    localStart = localReference.AddDays(-90);
+                    localEnd = localReference;
+                    break;
                 case GameDistanceTab.TimePeriodThisYear:
                     localStart = new DateTime(localReference.Year, 1, 1, 0, 0, 0, DateTimeKind.Local);
-                    localEnd = localStart.AddYears(1);
+                    localEnd = localReference;
                     break;
                 default:
                     startUtc = null;
@@ -1485,35 +1488,40 @@ namespace Affinity
             out DateTime previousStartUtc,
             out DateTime previousEndUtc)
         {
-            DateTime localReference = referenceLocal.Kind == DateTimeKind.Utc
-                ? referenceLocal.ToLocalTime()
-                : referenceLocal;
+            if (!TryGetGameTabTimePeriodUtcRange(rangeKey, referenceLocal, out var start, out var end))
+            {
+                currentStartUtc = currentEndUtc = previousStartUtc = previousEndUtc = default;
+                return false;
+            }
 
+            currentStartUtc = start.Value;
+            currentEndUtc = end.Value;
+            DateTime localStart = currentStartUtc.ToLocalTime();
+            DateTime localEnd = currentEndUtc.ToLocalTime();
+            previousEndUtc = currentStartUtc;
             switch (rangeKey)
             {
-                case PatternRangeLast30Days:
-                case PatternRangeLast90Days:
-                    int days = rangeKey == PatternRangeLast30Days ? 30 : 90;
-                    DateTime currentStartLocal = localReference.AddDays(-days);
-                    currentStartUtc = currentStartLocal.ToUniversalTime();
-                    currentEndUtc = localReference.ToUniversalTime();
-                    previousStartUtc = currentStartLocal.AddDays(-days).ToUniversalTime();
-                    previousEndUtc = currentStartUtc;
-                    return true;
-                case PatternRangeThisYear:
-                    DateTime yearStartLocal = new DateTime(localReference.Year, 1, 1, 0, 0, 0, DateTimeKind.Local);
-                    currentStartUtc = yearStartLocal.ToUniversalTime();
-                    currentEndUtc = localReference.ToUniversalTime();
-                    previousStartUtc = yearStartLocal.AddYears(-1).ToUniversalTime();
-                    previousEndUtc = localReference.AddYears(-1).ToUniversalTime();
-                    return true;
+                case GameDistanceTab.TimePeriodThisMonth:
+                    DateTime priorMonth = localStart.AddMonths(-1);
+                    previousStartUtc = priorMonth.ToUniversalTime();
+                    // Cap month-to-date at the end of the previous month if it was shorter.
+                    DateTime priorEnd = priorMonth.Add(localEnd - localStart);
+                    if (priorEnd < localStart)
+                        previousEndUtc = priorEnd.ToUniversalTime();
+                    break;
+                case GameDistanceTab.TimePeriodLastMonth:
+                    previousStartUtc = localStart.AddMonths(-1).ToUniversalTime();
+                    break;
+                case GameDistanceTab.TimePeriodThisYear:
+                    previousStartUtc = localStart.AddYears(-1).ToUniversalTime();
+                    previousEndUtc = localEnd.AddYears(-1).ToUniversalTime();
+                    break;
                 default:
-                    currentStartUtc = default;
-                    currentEndUtc = default;
-                    previousStartUtc = default;
-                    previousEndUtc = default;
-                    return false;
+                    // Rolling periods use local calendar days, including across DST changes.
+                    previousStartUtc = localStart.Subtract(localEnd - localStart).ToUniversalTime();
+                    break;
             }
+            return true;
         }
 
         private AffinitySettings LoadSettings()
@@ -2476,6 +2484,8 @@ namespace Affinity
 
         private void NotifyDistanceDisplayChanged()
         {
+            OnPropertyChanged(nameof(DisplayInMiles));
+            OnPropertyChanged(nameof(DisplayInKilometers));
             OnPropertyChanged(nameof(DistanceUnitLabel));
             OnPropertyChanged(nameof(DistanceColumnHeader));
             OnPropertyChanged(nameof(CurrentContextDistanceDisplay));
@@ -2576,33 +2586,22 @@ namespace Affinity
             return $"{totalHours:D2}:{duration.Minutes:D2}:{duration.Seconds:D2}";
         }
 
-        private AffinityPatternSnapshot BuildPatternSnapshot(DateTime referenceLocal)
+        internal AffinityPatternSnapshot BuildPatternSnapshot(string periodKey, DateTime referenceLocal)
         {
-            if (!TryGetPatternRangeUtcRanges(
-                SelectedPatternRangeKey,
-                referenceLocal,
-                out DateTime currentStartUtc,
-                out DateTime currentEndUtc,
-                out DateTime previousStartUtc,
-                out DateTime previousEndUtc))
+            bool hasPeriod = TryGetPatternRangeUtcRanges(periodKey, referenceLocal,
+                out DateTime currentStartUtc, out DateTime currentEndUtc,
+                out DateTime previousStartUtc, out DateTime previousEndUtc);
+            if (!hasPeriod)
             {
-                DateTime referenceUtc = referenceLocal.ToUniversalTime();
-                return AffinityPatternBuilder.Build(
-                    Array.Empty<AffinitySessionRecord>(), Array.Empty<AffinitySessionRecord>(),
-                    Settings.DisplayInMiles, TimeZoneInfo.Local, CultureInfo.CurrentCulture,
-                    referenceUtc, referenceUtc);
+                currentEndUtc = referenceLocal.ToUniversalTime();
+                previousStartUtc = previousEndUtc = DateTime.SpecifyKind(DateTime.MinValue, DateTimeKind.Utc);
             }
 
-            if (_sqliteRepository == null)
-            {
-                return AffinityPatternBuilder.Build(
-                    Array.Empty<AffinitySessionRecord>(), Array.Empty<AffinitySessionRecord>(),
-                    Settings.DisplayInMiles, TimeZoneInfo.Local, CultureInfo.CurrentCulture,
-                    currentStartUtc, currentEndUtc);
-            }
-
-            // This year's comparison ends before the current window starts; exclude that gap when partitioning.
-            List<AffinitySessionRecord> sessions = _sqliteRepository.GetPatternSessions(previousStartUtc, currentEndUtc);
+            var sessions = _sqliteRepository?.GetPatternSessions(previousStartUtc, currentEndUtc)
+                ?? new List<AffinitySessionRecord>();
+            // Start all-time trends with the first real session, not the database import date.
+            if (!hasPeriod)
+                currentStartUtc = sessions.Count == 0 ? currentEndUtc : sessions.Min(s => s.StartedUtc);
             foreach (AffinitySessionRecord session in sessions)
             {
                 string rawDisplayName = string.IsNullOrWhiteSpace(session.TrackDisplayName)
@@ -2632,6 +2631,8 @@ namespace Affinity
             OnPropertyChanged(nameof(OverallTopSummarySection));
 
             DrivingPatternSnapshot = patternSnapshot;
+            if (_overviewTab.PeriodKey == GameDistanceTab.TimePeriodAllTime)
+                _overviewTab.SetGames(_overviewTab.PeriodKey, snapshot.GameTabs);
 
             object previouslySelectedTopLevelTab = SelectedTopLevelTab;
             foreach (GameDistanceTab refreshedTab in snapshot.GameTabs)
@@ -2672,19 +2673,6 @@ namespace Affinity
             }
 
             RefreshGameDebugLoggingOptions();
-        }
-
-        private static string NormalizePatternRangeKey(string value)
-        {
-            switch (value)
-            {
-                case PatternRangeLast30Days:
-                case PatternRangeLast90Days:
-                case PatternRangeThisYear:
-                    return value;
-                default:
-                    return PatternRangeLast30Days;
-            }
         }
 
         private static AffinityTopSummarySection CreateTopSummarySection(string header, AffinitySummarySnapshot snapshot)

@@ -16,11 +16,11 @@ namespace Affinity.Tests
         public void Overview_ExposesDrivingPatternsAndSharedRangeInsteadOfOldSections()
         {
             string xaml = ReadSource("AffinitySimHub.xaml");
-            foreach (string heading in new[] { "Driving patterns", "Pattern observations", "When you drive", "Where your distance went" })
+            foreach (string heading in new[] { "Driving patterns", "Pattern observations", "Driving time by weekday", "Where your distance went" })
                 Assert.IsTrue(xaml.Contains("Text=\"" + heading + "\""), heading);
-            Assert.IsTrue(xaml.Contains("DataContext.PatternRangeOptions"));
-            Assert.IsTrue(xaml.Contains("DataContext.SelectedPatternRangeKey"));
-            Assert.IsTrue(xaml.Contains("SelectionChanged=\"PatternRangeSelectionChanged\""));
+            Assert.IsTrue(xaml.Contains("SelectionChanged=\"OverviewPeriodChanged\""));
+            Assert.IsFalse(xaml.Contains("PatternRangeSelectionChanged"));
+            Assert.IsFalse(xaml.Contains("Text=\"Range\""));
             foreach (string removed in new[] { "Recent highlights", "Game totals", "RecentHighlightsRangeSelectionChanged" })
                 Assert.IsFalse(xaml.Contains(removed), removed + " should no longer be displayed.");
             Assert.IsFalse(ReadSource("AffinitySimHub.xaml.cs").Contains("RecentHighlightsRangeSelectionChanged"));
@@ -71,7 +71,8 @@ namespace Affinity.Tests
 
             Assert.IsTrue(xaml.Contains("AlternationCount=\"5\""), "Legend entries should cycle through the donut palette.");
             Assert.IsTrue(xaml.Contains("ItemsControl.AlternationIndex"));
-            XElement legend = distancePanel.Descendants(wpf + "ItemsControl").Single();
+            XElement legend = distancePanel.Descendants(wpf + "ItemsControl")
+                .Single(element => (string)element.Attribute("ItemsSource") == "{Binding TrackShares}");
             string[] legendColors = legend.Descendants(wpf + "Setter")
                 .Where(element => (string)element.Attribute("Property") == "Tag")
                 .Select(element => (string)element.Attribute("Value")).ToArray();
@@ -158,19 +159,20 @@ namespace Affinity.Tests
         }
 
         [TestMethod]
-        public void Overview_UsesSharedHighlightsAndPatternCardFormatting()
+        public void Overview_ShowsGameExplorerAboveDrivingPatterns()
         {
             XNamespace wpf = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
-            XElement overview = XDocument.Parse(ReadSource("AffinitySimHub.xaml")).Descendants(wpf + "DataTemplate")
+            var overview = XDocument.Parse(ReadSource("AffinitySimHub.xaml")).Descendants(wpf + "DataTemplate")
                 .Single(t => (string)t.Attribute("DataType") == "{x:Type local:AffinityOverviewTab}");
-            var presenters = overview.Descendants(wpf + "ContentPresenter").ToArray();
-            Assert.IsTrue(presenters.Any(p => (string)p.Attribute("Content") == "{Binding FeaturedGameTab}" &&
-                (string)p.Attribute("ContentTemplate") == "{StaticResource GameBanner}"));
-            CollectionAssert.AreEqual(new[] { "{Binding FeaturedTrackSummary}", "{Binding FeaturedCarSummary}" },
-                presenters.Where(p => (string)p.Attribute("Style") == "{StaticResource HighlightPresenter}")
-                    .Select(p => (string)p.Attribute("Content")).ToArray());
-            Assert.AreEqual(6, overview.Descendants(wpf + "Border").Count(b => (string)b.Attribute("Style") == "{StaticResource PatternCard}"));
-            Assert.AreEqual(3, overview.Descendants(wpf + "Viewbox").Count(v => (string)v.Attribute("StretchDirection") == "DownOnly"));
+            var list = overview.Descendants(wpf + "ListBox").Single();
+            Assert.AreEqual("{Binding Games}", (string)list.Attribute("ItemsSource"));
+            Assert.AreEqual("GameName", (string)list.Attribute("SelectedValuePath"));
+            Assert.AreEqual("{Binding SelectedGameName, Mode=TwoWay}", (string)list.Attribute("SelectedValue"));
+            var charts = overview.Descendants(wpf + "TextBlock").Single(t => (string)t.Attribute("Text") == "Driving patterns");
+            Assert.IsTrue(XNode.DocumentOrderComparer.Compare(list, charts) < 0);
+            foreach (string binding in new[] { "TotalDistanceDisplay", "TotalUsedTimeDisplay", "GameTabs.Count", "PeriodOptions",
+                "SortOptions", "SharePercent", "Combinations", "DistanceShares", "TimeShares", "WeekendPercent", "BusiestDayText" })
+                Assert.IsTrue(overview.ToString().Contains(binding), binding);
         }
 
         [TestMethod]
@@ -208,29 +210,17 @@ namespace Affinity.Tests
         }
 
         [TestMethod]
-        public void Overview_RetainsGameBannerAndHighlightMetrics()
+        public void Overview_AndGameTabsShareVisualStyles()
         {
             XNamespace wpf = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
-            XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
-            var templates = XDocument.Parse(ReadSource("AffinitySimHub.xaml")).Descendants(wpf + "DataTemplate").ToArray();
-
-            XElement banner = templates.Single(t => (string)t.Attribute(x + "Key") == "GameBanner").Element(wpf + "Border");
-            XElement layout = banner.Element(wpf + "Grid");
-            Assert.IsNotNull(layout, "The game banner should use a grid.");
-            XElement identity = layout.Element(wpf + "Grid");
-            Assert.IsNotNull(identity, "Keep the logo and game name together in the first third.");
-            Assert.IsTrue(identity.Descendants(wpf + "TextBlock").Any(t => (string)t.Attribute("Text") == "{Binding GameName}"));
-            Assert.AreEqual("{Binding GameLogo}", (string)banner.Descendants(wpf + "Image").Single().Attribute("Source"));
-            Assert.IsTrue(identity.Descendants(wpf + "Image").Any());
-            XElement distance = layout.Descendants(wpf + "TextBlock").Single(t => (string)t.Attribute("Text") == "{Binding TotalDistanceDisplay, StringFormat=N2}");
-            XElement time = layout.Descendants(wpf + "TextBlock").Single(t => (string)t.Attribute("Text") == "{Binding TotalUsedTimeDisplay}");
-            Assert.IsNotNull(distance.Attribute("FontSize"));
-            Assert.AreEqual((string)distance.Attribute("FontSize"), (string)time.Attribute("FontSize"));
-
-            string[] bindings = templates.Single(t => (string)t.Attribute(x + "Key") == "HighlightMetrics")
-                .Descendants(wpf + "TextBlock").Select(t => (string)t.Attribute("Text")).ToArray();
-            CollectionAssert.Contains(bindings, "{Binding DistanceDisplay, StringFormat=N2}");
-            CollectionAssert.Contains(bindings, "{Binding UsedTimeDisplay}");
+            var templates = XDocument.Parse(ReadSource("AffinitySimHub.xaml")).Descendants(wpf + "DataTemplate");
+            foreach (string type in new[] { "GameDistanceTab", "AffinityOverviewTab" })
+            {
+                var template = templates.Single(t => (string)t.Attribute("DataType") == "{x:Type local:" + type + "}");
+                foreach (string key in new[] { "TabBanner", "Panel", "BrowserItem", "Caption", "ModeButton" })
+                    Assert.IsTrue(template.ToString().Contains("{StaticResource " + key + "}"), type + " " + key);
+                Assert.AreEqual(1, template.Descendants(XName.Get("ExplorerShareRing", "clr-namespace:Affinity")).Count());
+            }
         }
 
         [TestMethod]

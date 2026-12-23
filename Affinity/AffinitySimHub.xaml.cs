@@ -43,11 +43,6 @@ namespace Affinity
             _plugin.ResetSettings();
         }
 
-        private void DistanceUnitChanged(object sender, RoutedEventArgs e)
-        {
-            _plugin.RefreshDisplaySettings();
-        }
-
         private void ClearFilterButton_Click(object sender, RoutedEventArgs e)
         {
             _plugin.ClearSelectedGameTabFilter();
@@ -75,9 +70,12 @@ namespace Affinity
                 browser.ScrollIntoView(browser.SelectedItem);
         }
 
-        private void PatternRangeSelectionChanged(object sender, SelectionChangedEventArgs e)
+        private void OverviewPeriodChanged(object sender, SelectionChangedEventArgs e)
         {
-            _plugin.ApplySelectedPatternRange();
+            var combo = (ComboBox)sender;
+            if (combo.IsLoaded && combo.DataContext is AffinityOverviewTab overview &&
+                combo.SelectedItem is GameTabFilterOption period && period.Key != overview.PeriodKey)
+                _plugin.ApplyOverviewPeriod(period.Key);
         }
     }
 }

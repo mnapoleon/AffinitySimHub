@@ -19,24 +19,20 @@ Affinity currently:
 - tracks cumulative distance
 - tracks cumulative driving time
 - groups totals by `game / car / track`
-- shows cross-game featured summaries in the Data tab
+- ranks games by distance or time on the Affinity tab
 - shows per-game track and car breakdowns
 - supports both kilometers and miles in the UI
 - writes optional per-game telemetry debug logs
 
 The current SimHub UI includes:
 
-- a featured card for the most-driven game
-- a featured card for the most-driven track, including its game
-- a featured card for the most-driven car, including its game
+- an all-time distance, time, and game count header
+- a game explorer with period totals, share of driving, and ranked track and car combinations
 - Driving Patterns with observations, charts, and previous-period comparisons
-- a shared pattern range selector for Last 30 days, Last 90 days, and This year
-- a cumulative distance and driving-time card at the top of each game's tab
-- per-game tabs with the game logo and name beside all-time distance and driving time. The top track and car cards below use the same three-column layout.
-- per-game track and car tables
-- per-game track/car cross-filtering
+- one Period selector for the Affinity game explorer and Driving Patterns
+- per-game tabs with the game logo and name beside all-time distance and driving time
+- a track and car explorer on each game tab
 - per-game period, sort, and top-count filters with a clear action
-- an all-games totals summary
 
 ## Supported Games
 
@@ -164,17 +160,30 @@ This separation is useful because:
 - the UI binds to presentation-ready summary objects
 - unit conversion and display formatting happen in one place
 
+### Affinity game explorer
+
+The Affinity header always shows all-time totals. **Period** controls both the game explorer and Driving Patterns. It defaults to **All time** and also offers **This month**, **Last month**, **Last 7 days**, **Last 30 days**, **Last 90 days**, and **This year**. Each game's own tab keeps its independent filters.
+
+**Rank by** orders games and their track and car combinations by distance or driving time. The ring shows the selected game's share of that metric across all games in the chosen period. Each bar below it shows a combination's share within that game.
+
+The explorer keeps the selected game when it is still available. Otherwise it selects the first game in the ranking. **Refresh** reloads period history and driving patterns. Live updates refresh all-time totals without querying session history.
+
 ### Driving Patterns
 
 Driving Patterns uses a separate snapshot built from trustworthy finalized session history.
 
-The Overview keeps the all-time featured game, track, and car cards. Driving Patterns replaces Recent Highlights and offers `Last 30 days` (the default), `Last 90 days`, and `This year`. The rolling ranges compare with the immediately preceding matching range; This year compares year-to-date with the equivalent period last year. Ranges and driving schedules use local time, and sessions belong to a range by their start time. The selection resets to Last 30 days when the plugin initializes.
+Driving Patterns uses the **Period** selected at the top of the Affinity tab. Sessions belong to a period by their local start time.
 
-Up to three plain-language observations describe habits such as a favorite track, a preferred driving schedule, or a meaningful change from the previous period. Supporting charts use weekday bars for time driven and a track-share donut with a distance legend for the top three tracks plus Other. The distance, completed-session count, and typical session duration (median) comparison cards each include an eight-bucket sparkline for the selected period.
+- **All time** shows trends from the first eligible session with no previous-period comparison.
+- **Last 7 days**, **Last 30 days**, and **Last 90 days** compare with the immediately preceding window of the same length.
+- **This month** compares month-to-date with the same portion of last month, capped at the end of that month. **Last month** compares two complete calendar months.
+- **This year** compares year-to-date with the equivalent period last year.
+
+**Game share** follows the explorer's **Rank by** setting for the pattern range. **Track share** shows the distance donut for the top three tracks plus Other. Weekday bars show the percentage of driving time on each day, with exact durations on hover, the weekend share, and the busiest day.
+
+Up to three observations describe driving habits or changes. The distance, completed-session count, and typical session duration (median) comparison cards each include an eight-bucket sparkline for the selected range.
 
 Patterns need at least five non-legacy finalized sessions in the selected range. Until then, the section explains that more completed sessions are needed. Previous-period comparisons need at least three sessions; otherwise their changes are unavailable while valid current-period patterns still appear. Imported legacy rows are excluded because their migration dates do not represent when the driving happened. Those rows remain part of cumulative totals.
-
-Each game's cumulative distance and driving time now appear at the top of its own tab, ahead of the top-track and top-car highlights. Pattern history is read during summary refreshes and range changes, keeping this work out of the live telemetry loop.
 
 ### Track naming
 
@@ -317,26 +326,21 @@ Affinity resolves its runtime data under `PluginsData\Affinity\` and migrates ol
 
 The plugin uses `IWPFSettingsV2` and a WPF-based settings view.
 
-The Data tab is effectively the reporting surface for the plugin:
+The Affinity and game tabs share the following features.
 
 - live tracking status with current game, car, and track context
 - current-session and current-context distance totals
-- a Top Overall game banner with all-time distance and driving time, plus track and car cards that identify their games
-- Driving Patterns observations and weekday and track charts for Last 30 days, Last 90 days, or This year
+- all-time totals and a game explorer with selectable periods
+- Driving Patterns observations, game and track shares, and weekday charts
 - full-width trend lines below the values and previous-period comparisons for distance, session count, and median session duration
 - per-game tabs for track/car detail
 - a cumulative distance and driving-time card at the top of each game's tab
 - current-tab track/car cross-filtering
 - current-tab track/car search, period, sort order, and result limit controls
-- all-games totals footer
 
-The Settings tab controls:
+The Settings tab shows the plugin version and database path in the header. Choose **Kilometers** or **Miles** to refresh the distance displays immediately. Turn on **Log telemetry** to select games in the per-game logging panel. Turning logging off preserves those selections.
 
-- distance units
-- settings save/reset with status feedback
-- storage path visibility
-- debug logging master switch
-- per-game debug logging switches, disabled unless debug logging is enabled
+**Save** writes the current preferences and shows the result beside the buttons. **Restore Defaults** saves kilometers and turns off logging for all games.
 
 The UI implementation lives in [AffinitySimHub.xaml](Affinity/AffinitySimHub.xaml) and [AffinitySimHub.xaml.cs](Affinity/AffinitySimHub.xaml.cs).
 

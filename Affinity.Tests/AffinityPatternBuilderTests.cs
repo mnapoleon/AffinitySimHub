@@ -35,6 +35,31 @@ namespace Affinity.Tests
         }
 
         [TestMethod]
+        public void Build_GameSharesAndWeekendUseTheEntirePeriod()
+        {
+            var sessions = SpreadSessions(5);
+            for (int i = 0; i < sessions.Length; i++)
+            {
+                sessions[i].GameName = i == 0 ? "iRacing" : "Assetto Corsa";
+                sessions[i].DistanceMeters = i == 0 ? 6000 : 1000;
+                sessions[i].TimeDrivenSeconds = 60;
+                sessions[i].StartedUtc = new DateTime(2026, 1, 3 + i, 12, 0, 0, DateTimeKind.Utc);
+            }
+            var patterns = Build(sessions);
+            Assert.AreEqual("iRacing", patterns.DistanceShares.First().Label);
+            Assert.AreEqual(0.6, patterns.DistanceShares.First().BarFraction, 0.001);
+            Assert.AreEqual("Assetto Corsa", patterns.TimeShares.First().Label);
+            Assert.AreEqual(0.8, patterns.TimeShares.First().BarFraction, 0.001);
+            Assert.AreEqual(40.0, patterns.WeekendPercent.Value, 0.001);
+            Assert.AreEqual(100d, patterns.WeekdayBuckets.Sum(day => day.SharePercent), 0.001);
+            foreach (var session in sessions)
+                session.TimeDrivenSeconds = 0;
+            patterns = Build(sessions);
+            Assert.IsNull(patterns.WeekendPercent);
+            Assert.IsTrue(patterns.TimeShares.All(row => row.BarFraction == 0));
+        }
+
+        [TestMethod]
         public void Build_UsesMiddleDrivenDurationForOddMedian()
         {
             AffinitySessionRecord[] sessions = DurationSessions(20, 30, 90);

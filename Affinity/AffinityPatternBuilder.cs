@@ -52,6 +52,20 @@ namespace Affinity
                 StartedLocal = TimeZoneInfo.ConvertTimeFromUtc(session.StartedUtc, localTimeZone)
             }).ToList();
             snapshot.WeekdayBuckets = BuildWeekdays(localSessions, culture);
+            var days = snapshot.WeekdayBuckets;
+            double peak = days.Max(day => day.TimeDrivenSeconds);
+            if (peak > 0)
+            {
+                snapshot.WeekendPercent = days.Where(day => day.DayOfWeek == DayOfWeek.Saturday ||
+                    day.DayOfWeek == DayOfWeek.Sunday).Sum(day => day.SharePercent);
+                var leaders = days.Where(day => day.TimeDrivenSeconds == peak).ToList();
+                snapshot.BusiestDayText = leaders.Count == 1
+                    ? culture.DateTimeFormat.GetDayName(leaders[0].DayOfWeek) + " was your busiest day."
+                    : "Several days tied for the most driving time.";
+            }
+            snapshot.DistanceShares = GameShares(currentSessions, s => s.DistanceMeters,
+                meters => FormatDistance(meters, displayInMiles, culture));
+            snapshot.TimeShares = GameShares(currentSessions, s => s.TimeDrivenSeconds, AffinitySummaryBuilder.FormatUsedTime);
             snapshot.TrackShares = BuildTrackShares(currentSessions, displayInMiles, culture);
 
             AddObservation(snapshot, BuildConcentration(currentSessions, culture));
@@ -63,6 +77,21 @@ namespace Affinity
                     snapshot.Comparison.HasComparison, culture));
             }
             return snapshot;
+        }
+
+        private static IReadOnlyList<OverviewShareRow> GameShares(IEnumerable<AffinitySessionRecord> sessions,
+            Func<AffinitySessionRecord, double> metric, Func<double, string> format)
+        {
+            var games = sessions.GroupBy(s => s.GameName)
+                .Select(group => new { Name = group.Key, Value = group.Sum(metric) }).ToList();
+            double total = games.Sum(game => game.Value);
+            return games.OrderByDescending(game => game.Value).ThenBy(game => game.Name)
+                .Select(game => new OverviewShareRow
+                {
+                    Label = game.Name,
+                    MetricDisplay = format(game.Value),
+                    BarFraction = total > 0 ? game.Value / total : 0
+                }).ToList();
         }
 
         private static List<AffinityPatternTrendBucket> BuildTrendBuckets(
@@ -148,6 +177,7 @@ namespace Affinity
             Dictionary<DayOfWeek, double> totals = sessions.GroupBy(session => session.StartedLocal.DayOfWeek)
                 .ToDictionary(group => group.Key, group => group.Sum(session => session.Session.TimeDrivenSeconds));
             double maximum = totals.Values.DefaultIfEmpty(0).Max();
+            double week = totals.Values.Sum();
             return Enumerable.Range(0, 7).Select(offset =>
             {
                 DayOfWeek day = (DayOfWeek)(((int)culture.DateTimeFormat.FirstDayOfWeek + offset) % 7);
@@ -158,6 +188,7 @@ namespace Affinity
                     DayOfWeek = day,
                     Label = culture.DateTimeFormat.GetAbbreviatedDayName(day),
                     TimeDrivenSeconds = seconds,
+                    SharePercent = week > 0 ? 100 * seconds / week : 0,
                     TimeDrivenDisplay = ((int)duration.TotalHours).ToString("D2", culture) + ":" +
                         duration.Minutes.ToString("D2", culture) + ":" + duration.Seconds.ToString("D2", culture),
                     RelativeHeight = maximum > 0 ? seconds / maximum : 0

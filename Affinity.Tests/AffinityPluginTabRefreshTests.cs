@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using System.Collections.Generic;
-using System.Reflection;
 using Affinity;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -107,7 +106,7 @@ namespace Affinity.Tests
         }
 
         [TestMethod]
-        public void ApplySelectedPatternRange_LeavesGameTabInstancesAndFiltersIntact()
+        public void ApplyOverviewPeriod_LeavesGameTabInstancesAndFiltersIntact()
         {
             var plugin = new AffinityPlugin();
             var selected = new GameDistanceTab
@@ -120,10 +119,7 @@ namespace Affinity.Tests
             plugin.GameTabs.Add(selected);
             plugin.TopLevelTabs.Insert(1, selected);
             plugin.SelectedTopLevelTab = selected;
-            MethodInfo method = typeof(AffinityPlugin).GetMethod("ApplySelectedPatternRange", BindingFlags.Instance | BindingFlags.NonPublic);
-            Assert.IsNotNull(method);
-
-            method.Invoke(plugin, null);
+            plugin.ApplyOverviewPeriod(GameDistanceTab.TimePeriodLast7Days);
 
             Assert.AreSame(selected, plugin.GameTabs[0]);
             Assert.AreSame(selected, plugin.SelectedTopLevelTab);

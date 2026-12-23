@@ -144,7 +144,7 @@ namespace Affinity
         public const string ResultLimitTop5 = "Top5";
         public const string ResultLimitTop10 = "Top10";
 
-        private static readonly IReadOnlyList<GameTabFilterOption> TimePeriodFilterOptionsValue = new List<GameTabFilterOption>
+        internal static readonly IReadOnlyList<GameTabFilterOption> TimePeriodFilterOptionsValue = new List<GameTabFilterOption>
         {
             new GameTabFilterOption(TimePeriodAllTime, "All time"),
             new GameTabFilterOption(TimePeriodThisMonth, "This month"),
@@ -1001,11 +1001,6 @@ namespace Affinity
         {
             return string.IsNullOrWhiteSpace(value) ? defaultValue : value;
         }
-    }
-
-    public class AffinityOverviewTab
-    {
-        public string Header => "Affinity";
     }
 
     public class AffinityTopSummarySection

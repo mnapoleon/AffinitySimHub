@@ -208,29 +208,29 @@ Affinity has a few protections for bad telemetry transitions:
 
 ## What The UI Shows
 
-### Top Status Area
+### Affinity Overview
 
-Top values are current live context values:
+The [Affinity game explorer](README.md#affinity-game-explorer) keeps lifetime totals in the header. **Period** controls the games list, the selected game's track and car combinations and Driving Patterns. It defaults to **All time** and includes **Last 90 days** in addition to the periods on the **Games** tab.
 
-- current total distance for the active `game / car / track`
-- current session distance
-- cumulative total time for the active `game / car / track`
+**Rank by** sets the metric for both lists. The ring divides the selected game's distance or driving time by the total across all games in that period. Each combination bar divides its value by the selected game's total. For example, 312 km at Spa in the Porsche represents about 13% of 2,447 km in iRacing.
 
-### Game Tabs
+[Driving Patterns](README.md#driving-patterns) uses completed sessions and excludes legacy imports, so its totals can differ from the explorer. **Game share** follows **Rank by**. **Track share** divides each track layout's distance in its game by distance across all games. Weekday percentages always use driving time. **All time** shows trends without a previous-period comparison.
 
-Each game tab is cumulative for that game.
+In **Live status** at the bottom, **Session** shows the current session distance and **Current combo** shows the cumulative distance for the active game, car and track layout.
 
-### Track Table
+### Games Tab
 
-The track table is grouped by track only, across all cars in that game.
+The [Game Explorer walkthrough](README.md#game-explorer) shows both views with sample sessions.
 
-That means:
+Choose a game from the dropdown. The banner ranks the top three tracks and cars by lifetime distance. Each bar uses the full game distance as its denominator. Hover over the row for the exact percentage.
 
-- running the same track in a different car increases the same track row
+Explorer starts on **All time**. Shorter periods include sessions by local start time. **Last 7 days** and **Last 30 days** roll back from the time of the query. Month and year filters use calendar boundaries. Live updates retain the cached period rows until the next history refresh. Select **Refresh** on the **Affinity** tab to reload them.
 
-### Car Table
+**Tracks** groups the period by track and layout across all cars. The breakdown groups drives on the selected layout by car. **Cars** groups the period by car across all tracks and shows each layout driven in that car. Affinity matches the underlying game, track-with-layout and car identities even when two labels look the same.
 
-The car table is grouped by car only, across all tracks in that game.
+The ring divides the selected entry's distance or driving time by the game's total for that period. Each breakdown bar and percentage uses the selected entry's total. For example, 312 km in the Porsche out of 648 km at Spa gives a 48.1% car share. Ranking by time uses the same calculation with driving time.
+
+**Recently driven** uses distance for the ring and replaces bars and percentages with dates, newest first. Imported totals still count, but synthetic migration dates are excluded from Last driven. A missing date or a zero denominator displays an em dash. Search and Top 5 or Top 10 affect only which rows are visible.
 
 ## Practical Implications
 
@@ -241,7 +241,7 @@ The car table is grouped by car only, across all tracks in that game.
 
 ## Debug Logging
 
-When enabled in the current build, targeted debug logging writes to:
+In [Settings](README.md#settings-and-debug-logging), turn on **Log telemetry**, choose games under **Per-game logging** and select **Save**. Each selected game gets its own file under the SimHub installation folder.
 
 - `C:\Program Files (x86)\SimHub\PluginsData\Affinity\Affinity.distance.debug.<game>.log`
 

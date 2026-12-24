@@ -4,38 +4,17 @@
 
 `Affinity` is a SimHub plugin for tracking cumulative driving distance and driving time across multiple racing sims.
 
-It keeps long-lived totals by:
-
-- game
-- car
-- track
-
-The plugin is aimed at a simple question: "What have I actually driven over time?" Instead of focusing on single-session lap stats, Affinity persists all-time usage totals and turns them into a browsable summary inside SimHub.
+Compare your sims on the [Affinity tab](#affinity-game-explorer), explore a single sim on the [Games tab](#game-explorer) or check your totals while driving with the [distance overlays](#affinity-distance-overlays).
 
 ## What It Does
 
-Affinity currently:
+- Saves distance and driving time by game, car and track across sessions.
+- Ranks games by distance or driving time and shows how your driving changes over time.
+- Lets you explore each game's history by track layout or car, with search, period filters and rankings.
+- Displays kilometers or miles and supports optional telemetry debug logs for each game.
+- Includes [two distance overlays](#affinity-distance-overlays) for SimHub Dash Studio.
 
-- tracks cumulative distance
-- tracks cumulative driving time
-- groups totals by `game / car / track`
-- ranks games by distance or time on the Affinity tab
-- shows per-game track and car breakdowns
-- supports both kilometers and miles in the UI
-- writes optional per-game telemetry debug logs
-
-Affinity defaults to the distance overlays' lime green (`#C2FB57`) for the active tab, track highlights, and charts. Lavender (`#C4ADFF`) highlights cars. The theme applies only to Affinity.
-
-The current SimHub UI includes:
-
-- an all-time distance, time, and game count header
-- a game explorer with period totals, share of driving, and ranked track and car combinations
-- Driving Patterns with observations, charts, and previous-period comparisons
-- one Period selector for the Affinity game explorer and Driving Patterns
-- a Games tab with a game dropdown beside the logo and all-time totals
-- the selected game's top three tracks and cars by all-time distance
-- a track and car explorer for the selected game
-- per-game period, sort, and top-count filters with a clear action
+By default, Affinity uses the overlays' lime green (`#C2FB57`) for the active tab, track highlights and charts. Lavender (`#C4ADFF`) highlights cars. Choose [Classic blue and orange](#settings-and-debug-logging) in Settings to switch themes.
 
 ## Dashboard and overlay distance
 
@@ -188,7 +167,7 @@ That snapshot produces:
 - all-games total distance
 - all-games total used time
 - per-game totals in the Games tab
-- per-game top track and top car summaries
+- per-game track and car rankings with all-time leaders
 - featured cross-game summaries for game, track, and car
 
 This separation is useful because:
@@ -201,26 +180,85 @@ This separation is useful because:
 
 The Affinity header always shows all-time totals. **Period** controls both the game explorer and Driving Patterns. It defaults to **All time** and also offers **This month**, **Last month**, **Last 7 days**, **Last 30 days**, **Last 90 days**, and **This year**. The Games tab keeps independent filters for each game.
 
-**Rank by** orders games and their track and car combinations by distance or driving time. The ring shows the selected game's share of that metric across all games in the chosen period. Each bar below it shows a combination's share within that game.
+The screenshots use sample drives from a local build. The last 30 days cover 3,290 km of a 6,415 km history.
 
-The explorer keeps the selected game when it is still available. Otherwise it selects the first game in the ranking. **Refresh** reloads period history and driving patterns. Live updates refresh all-time totals without querying session history.
+#### Which game did I drive most?
+
+1. Set **Period** to **Last 30 days** and **Rank by** to **Distance**. In this example, the **Period total** is 3,290 km across three games.
+2. Select **iRacing** under **Games**. The ring shows its share of that total, **74%** (2,447 km). The bars show each track and car combination's share of iRacing distance. The Porsche 911 GT3 R at Spa leads with 312 km.
+3. Choose **Time driven** to rank both lists by time and see the game's share of driving time. Affinity keeps the selected game if it is still available. Otherwise it selects the first game in the ranking.
+
+![Affinity showing the all-time header, 30-day iRacing ranking, game shares and weekday driving time](site/assets/screenshots/overview.png)
+
+Choose **Refresh** to reload history for the selected periods and update Driving Patterns. Live telemetry updates lifetime totals without reloading session history.
 
 ### Driving Patterns
 
-Driving Patterns uses a separate snapshot built from trustworthy finalized session history.
+Scroll down on **Affinity** to explore completed sessions across all games in the selected period. Sessions count by their local start time.
 
-Driving Patterns uses the **Period** selected at the top of the Affinity tab. Sessions belong to a period by their local start time.
+- **Game share** uses the same distance or time metric as **Rank by**.
+- **Track share** always uses distance. It shows the top three tracks with their games and groups the rest under **Other**.
+- **Driving time by weekday** shows each day's percentage of driving time, the weekend share and the busiest day. Hover over a bar for the exact duration.
 
-- **All time** shows trends from the first eligible session with no previous-period comparison.
-- **Last 7 days**, **Last 30 days**, and **Last 90 days** compare with the immediately preceding window of the same length.
-- **This month** compares month-to-date with the same portion of last month, capped at the end of that month. **Last month** compares two complete calendar months.
-- **This year** compares year-to-date with the equivalent period last year.
+![Driving Patterns with Spa at 19.7% of distance, Thursday at 19% of driving time and seven more sessions than the previous period](site/assets/screenshots/driving-patterns.png)
 
-**Game share** follows the explorer's **Rank by** setting for the pattern range. **Track share** shows the distance donut for the top three tracks plus Other. Both views reserve the same height so switching between them keeps the charts and observations in place. Weekday bars show the percentage of driving time on each day, with exact durations on hover, the weekend share, and the busiest day.
+Up to three observations highlight habits or changes. The charts divide the period into eight intervals to show trends in distance, session count and median session duration. Switching between **Game share** and **Track share** keeps both charts at the same height.
 
-Up to three observations describe driving habits or changes. The distance, completed-session count, and typical session duration (median) comparison cards each include an eight-bucket sparkline for the selected range.
+| Period on Affinity | Comparison |
+| --- | --- |
+| **All time** | Trends since the first eligible session, with no previous period. |
+| **Last 7 days**, **Last 30 days**, **Last 90 days** | The immediately preceding window of the same length. |
+| **This month** | The same portion of last month, capped at the end of that month. |
+| **Last month** | The preceding full calendar month. |
+| **This year** | The equivalent portion of last year. |
 
-Patterns need at least five non-legacy finalized sessions in the selected range. Until then, the section explains that more completed sessions are needed. Previous-period comparisons need at least three sessions; otherwise their changes are unavailable while valid current-period patterns still appear. Imported legacy rows are excluded because their migration dates do not represent when the driving happened. Those rows remain part of cumulative totals.
+Driving Patterns needs at least five completed sessions in the selected period. Changes appear when the previous period has at least three sessions. Imported legacy totals count toward lifetime history. Driving Patterns excludes them because their migration dates do not tell us when you drove.
+
+### Game Explorer
+
+Open **Games** and choose a game from the dropdown in the **All time** banner. The list includes games with recorded history. If two histories share a display name, the dropdown includes their telemetry names to tell them apart.
+
+**Top 3 tracks** and **Top 3 cars** rank your all-time leaders by distance. Each row shows distance and driving time. Hover over a row to see its full name and percentage of the game's lifetime distance, including entries outside the top three. The banner shows up to three entries per category.
+
+![iRacing’s all-time leaders, with 967 km at Spa and 1,358 km in the Porsche 911 GT3 R](site/assets/screenshots/games.png)
+
+The banner stays the same when you filter the explorer below it. For example, Spa accounts for 967 of 4,490 km in iRacing over all time. Choose **Last 30 days** to focus on 648 of 2,447 km.
+
+#### Which cars did I drive at Spa?
+
+1. Set **Period** to **Last 30 days** and leave **Rank by** on **Distance**.
+2. Choose **Tracks** and select the **Grand Prix** layout at **Spa**. Use **Search** to find it in a long list.
+3. Read **Cars driven here**. The bars show each car's share of the 648 km at Spa. The Porsche leads with 312 km (48.1%), followed by the BMW with 165 km (25.5%).
+
+![Spa selected in Tracks, with 648 km across four cars and a 26% distance share](site/assets/screenshots/game-tracks.png)
+
+The ring compares Spa with the whole game for this period. Spa accounts for 648 of 2,447 km, or **26%**. Switch to [Track share on Affinity](#driving-patterns) for the same 30 days. Those 648 km now account for **19.7%** of 3,290 km across all three sims.
+
+#### Where did I spend the most time in the Porsche?
+
+1. Switch to **Cars**. The search clears and the period stays the same.
+2. Change **Rank by** to **Time driven** and select **Porsche 911 GT3 R**.
+3. Read **Tracks driven in this car**. Spa leads the five layouts with about 1 hour and 49 minutes, or **40.2%** of the time in this car. The ring now shows the Porsche's share of all iRacing driving time in this period, **29%**.
+
+![Porsche 911 GT3 R selected in Cars, with five tracks ranked by driving time](site/assets/screenshots/game-cars.png)
+
+#### Where did I last drive this car?
+
+Set **Rank by** to **Recently driven** and **Show** to **Top 5**. Dates replace the bars and percentages. The ring switches back to distance. Only five cars appear, but the Porsche's 31% share still uses all eight cars in the total (748 of 2,447 km).
+
+![The five most recently driven cars, with the Porsche last driven yesterday at Spa](site/assets/screenshots/recent.png)
+
+#### Explorer controls
+
+| Control | What changes |
+| --- | --- |
+| **Period** | Choose All time, This month, Last month, Last 7 days, Last 30 days or This year. Sessions count by their local start time. |
+| **Rank by** | Distance and Time driven set the metric for both lists, the bars and the ring. Recently driven sorts by the last drive, shows local dates in place of bars and keeps the ring on distance. |
+| **Search** | Narrows the list on the left. Select a row to update the details on the right. |
+| **Show** | All, Top 5 or Top 10 applies to each list independently. Neither search nor a row limit changes the period total, the ring or the related count. |
+| **Reset** | Clears the search and restores Tracks, All time, Distance and All for the current game. Saved driving history stays intact. |
+
+While SimHub is open, each game keeps its filters and selection when you switch games, change tabs, refresh or change units. If the selected game disappears, Affinity selects the first available game. See [how Affinity calculates shares and handles missing dates](Affinity-distance-counting.md#games-tab).
 
 ### Track naming
 
@@ -230,16 +268,17 @@ That mapping is loaded at startup by the plugin and passed to the classic Assett
 
 ### Settings and debug logging
 
-Affinity stores user settings separately from distance data.
+The **Settings** header shows your plugin version and database path. Choose **Kilometers** or **Miles** under **Distance units** to update distances immediately.
 
-Settings currently include:
+To troubleshoot a game, turn on **Log telemetry** and select it under **Per-game logging**. Affinity writes a separate [debug log](#runtime-files) for each selected game. Turning logging off preserves your selections.
 
-- distance unit preference
-- color theme
-- debug logging enabled/disabled
-- per-game debug logging toggles
+Select **Save** to keep your choices and check the message beside the buttons. **Restore Defaults** saves lime and lavender, selects kilometers and turns off logging for every game. Affinity stores settings separately, so your driving history stays intact.
 
-When debug logging is enabled, Affinity writes separate telemetry logs per supported game. This is useful when investigating session resets, lap-wrap behavior, or title-specific telemetry quirks.
+![Settings in a local build with Miles selected and telemetry logging enabled for iRacing only](site/assets/screenshots/settings-tab-v2.png)
+
+Under **Color theme**, choose **Lime and lavender** or **Classic blue and orange**. The change takes effect immediately and applies only to Affinity. Older settings files use lime and lavender until you choose a theme. Select **Save** to use your choice next time.
+
+![The same 30-day Spa breakdown in Classic blue and orange](site/assets/screenshots/classic.png)
 
 AC EVO debug snapshots include raw `Graphics.current_km` and `Graphics.DistanceTraveled`, graphics status and pit/location fields, session state and session identifiers. Assetto Corsa debug snapshots also include `Graphics.DistanceTraveled`. Missing fields are shown as `<missing>`; these raw values are recorded without unit conversion. When derived distance is unavailable, rate-limited `distance-unavailable` snapshots continue to capture these values.
 
@@ -357,7 +396,7 @@ During normal SimHub use, the important files are typically:
 
 - settings JSON
 - cumulative SQLite distance database and rotating backups
-- optional debug logs
+- optional per-game debug logs named `Affinity.distance.debug.<game>.log`
 
 Common locations:
 
@@ -370,27 +409,9 @@ Affinity resolves its runtime data under `PluginsData\Affinity\` and migrates ol
 
 The plugin uses `IWPFSettingsV2` and a WPF-based settings view.
 
-The plugin has three tabs. **Affinity** shows the overview.
-
-- live tracking status with current game, car, and track context
-- current-session and current-context distance totals
-- all-time totals and a game explorer with selectable periods
-- Driving Patterns observations, game and track shares, and weekday charts
-- full-width trend lines below the values and previous-period comparisons for distance, session count, and median session duration
-
-Open **Games** and choose a game from the dropdown in the **All time** banner. The list includes games with recorded history. If two histories share a display name, the dropdown includes their telemetry names to tell them apart.
-
-Below the totals, **Top 3 tracks** and **Top 3 cars** rank the selected game's tracks and cars by all-time distance. Each row shows distance and driving time. The bar under each name shows how much of the game's all-time distance you drove on that track or in that car. Hover anywhere on a row to see the full name and percentage. The total includes entries outside the top three. If you've driven fewer than three tracks or cars, the banner shows the entries available.
-
-Use **Tracks** or **Cars** to explore that game. Period, ranking, search, and result limits only affect the explorer below the banner. Switching games, visiting another tab, or refreshing the data keeps each game's filters and selection during the session. If the selected game disappears, Affinity selects the first available game.
-
-Select a track to see each car's share of the distance or driving time on that track. Select a car to see each track's share of that car's distance or driving time. The bars and percentages follow **Rank by** and use the selected period's full total, including rows hidden by **Top 5** or **Top 10**. **Recently driven** shows dates in place of the bars and percentages.
-
-The Settings tab shows the plugin version and database path in the header. Choose **Kilometers** or **Miles** to refresh the distance displays immediately. Turn on **Log telemetry** to select games in the per-game logging panel. Turning logging off preserves those selections.
-
-Under **Settings → Color theme**, choose **Lime and lavender** or **Classic blue and orange**. The change takes effect immediately. Older settings files use lime and lavender until you choose a theme.
-
-**Save** writes the current preferences and shows the result beside the buttons. **Restore Defaults** saves lime and lavender, selects kilometers, and turns off logging for all games.
+- **Affinity** shows the [game ranking](#affinity-game-explorer) and [Driving Patterns](#driving-patterns). **Live status** at the bottom shows the current game, car and track, your session distance and the cumulative distance for that combination.
+- **Games** opens [Game Explorer](#game-explorer) for the game you choose from the dropdown. The banner shows all-time totals and the top three tracks and cars.
+- **[Settings](#settings-and-debug-logging)** controls distance units, the color theme and per-game telemetry logging.
 
 The UI implementation lives in [AffinitySimHub.xaml](Affinity/AffinitySimHub.xaml) and [AffinitySimHub.xaml.cs](Affinity/AffinitySimHub.xaml.cs).
 
@@ -436,7 +457,7 @@ The repository includes a dedicated GitHub Pages site under [site](site).
 
 - The deployment workflow is [.github/workflows/pages.yml](.github/workflows/pages.yml).
 - It publishes only `site/`, which keeps the existing internal planning notes under `docs/` out of the public Pages output.
-- Future screenshots for the landing page should be added under `site/assets/screenshots/`.
+- The screenshot gallery in [site/index.html](site/index.html) and this guide share images in [site/assets/screenshots](site/assets/screenshots). Use sample sessions for new driving history screenshots and check the example totals and percentages in both places. The overlay previews on Pages are copies of the two `.djson.png` files in [DashTemplates](DashTemplates).
 
 ## Contributing Notes
 

@@ -26,6 +26,18 @@ jobs:
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
+      - name: Version local styles and images by content
+        shell: pwsh
+        working-directory: site
+        run: |
+          $html = Get-Content -LiteralPath index.html -Raw
+          $html = $html -creplace '(?<attr>href|src)="(?<path>styles\.css|assets/[^"?#]+)"', {
+            $path = $_.Groups['path'].Value
+            $version = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.Substring(0, 12)
+            '{0}="{1}?v={2}"' -f $_.Groups['attr'].Value, $path, $version
+          }
+          Set-Content -LiteralPath index.html -Value $html -NoNewline
+
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:

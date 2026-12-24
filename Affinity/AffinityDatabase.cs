@@ -1022,6 +1022,11 @@ namespace Affinity
         public bool HasFeaturedCar => FeaturedCarSummary != null;
     }
 
+    public sealed class AffinityGamesTab
+    {
+        public string Header => "Games";
+    }
+
     public class AffinitySettingsTab
     {
         public string Header => "Settings";

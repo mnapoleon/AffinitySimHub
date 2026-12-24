@@ -182,8 +182,13 @@ namespace Affinity.Tests
             XNamespace local = "clr-namespace:Affinity";
             var template = XDocument.Parse(ReadSource("AffinitySimHub.xaml")).Descendants(wpf + "DataTemplate")
                 .Single(t => (string)t.Attribute("DataType") == "{x:Type local:GameDistanceTab}");
-            var selectors = template.Descendants(wpf + "ComboBox").ToArray();
+            var banner = template.Descendants(wpf + "Border")
+                .Single(b => (string)b.Attribute("Style") == "{StaticResource TabBanner}");
+            var picker = banner.Descendants(wpf + "ComboBox").Single();
+            Assert.AreEqual("Game", (string)picker.Attribute("AutomationProperties.Name"));
+            var selectors = template.Descendants(wpf + "ComboBox").Where(c => c != picker).ToArray();
             Assert.AreEqual(3, selectors.Length);
+            Assert.IsTrue(selectors.All(c => XNode.DocumentOrderComparer.Compare(banner, c) < 0));
             var period = selectors.Single(e => e.Attribute("SelectionChanged") != null);
             Assert.AreEqual("{Binding TimePeriodFilterOptions}", (string)period.Attribute("ItemsSource"));
             var browser = template.Descendants(wpf + "ListBox").Single();

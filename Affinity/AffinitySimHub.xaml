@@ -314,17 +314,18 @@
                                                     </UniformGrid>
                                                 </Border>
                                             </Border>
+                                            <!-- Measure both views so switching modes keeps the taller layout. -->
                                             <Grid Margin="14,8,14,12">
-                                                <StackPanel x:Name="GameSharePanel" Visibility="{Binding IsChecked, ElementName=GameShareMode, Converter={StaticResource VisibleIf}}">
+                                                <StackPanel x:Name="GameSharePanel">
                                                     <TextBlock x:Name="ShareMetric" Style="{StaticResource Caption}" Text="Distance by game" />
                                                     <ItemsControl x:Name="GameShares" ItemsSource="{Binding DistanceShares}" ItemTemplate="{StaticResource ShareRow}" />
                                                 </StackPanel>
-                                                <StackPanel x:Name="TrackSharePanel" Visibility="{Binding IsChecked, ElementName=TrackShareMode, Converter={StaticResource VisibleIf}}">
-                                                    <TextBlock Text="Where your distance went" Style="{StaticResource Caption}" />
-                                                    <WrapPanel HorizontalAlignment="Center">
-                                                        <local:AffinityDonutChart Width="180" Height="180" Margin="0,0,14,8"
+                                                <DockPanel x:Name="TrackSharePanel" Visibility="Hidden">
+                                                    <TextBlock DockPanel.Dock="Top" Text="Where your distance went" Style="{StaticResource Caption}" />
+                                                    <WrapPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                        <local:AffinityDonutChart Width="240" Height="240" Margin="0,0,14,8"
                                                                                   ItemsSource="{Binding TrackShares}" />
-                                                        <ItemsControl Width="210" Margin="0,4,0,0" AlternationCount="5" ItemsSource="{Binding TrackShares}">
+                                                        <ItemsControl Width="210" VerticalAlignment="Center" Margin="0,4,0,0" AlternationCount="5" ItemsSource="{Binding TrackShares}">
                                                             <ItemsControl.ItemContainerStyle>
                                                                 <Style TargetType="ContentPresenter">
                                                                     <Setter Property="Tag" Value="#2CB7F0" />
@@ -365,7 +366,7 @@
                                                             </ItemsControl.ItemTemplate>
                                                         </ItemsControl>
                                                     </WrapPanel>
-                                                </StackPanel>
+                                                </DockPanel>
                                             </Grid>
                                         </DockPanel>
                                     </Border>
@@ -524,6 +525,10 @@
                         </Border>
                     </StackPanel>
                     <DataTemplate.Triggers>
+                        <Trigger SourceName="TrackShareMode" Property="IsChecked" Value="True">
+                            <Setter TargetName="GameSharePanel" Property="Visibility" Value="Hidden" />
+                            <Setter TargetName="TrackSharePanel" Property="Visibility" Value="Visible" />
+                        </Trigger>
                         <DataTrigger Binding="{Binding PeriodKey}" Value="AllTime">
                             <Setter TargetName="TrendHeading" Property="Text" Value="All-time session trends" />
                             <Setter TargetName="DistanceChange" Property="Visibility" Value="Collapsed" />
@@ -542,6 +547,20 @@
                         </DataTrigger>
                         <DataTrigger Binding="{Binding DataContext.DrivingPatternSnapshot.HasSufficientData, ElementName=Root}" Value="True">
                             <Setter TargetName="NoPatterns" Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </DataTemplate.Triggers>
+                </DataTemplate>
+
+                <DataTemplate DataType="{x:Type local:AffinityGamesTab}">
+                    <Grid DataContext="{Binding DataContext, ElementName=Root}">
+                        <ContentPresenter Content="{Binding SelectedGameTab}" />
+                        <TextBlock x:Name="NoGames" Visibility="Collapsed" Margin="16,24"
+                                   Text="Drive a supported game to see its tracks and cars here."
+                                   TextWrapping="Wrap" Style="{StaticResource Caption}" />
+                    </Grid>
+                    <DataTemplate.Triggers>
+                        <DataTrigger Binding="{Binding DataContext.SelectedGameTab, ElementName=Root}" Value="{x:Null}">
+                            <Setter TargetName="NoGames" Property="Visibility" Value="Visible" />
                         </DataTrigger>
                     </DataTemplate.Triggers>
                 </DataTemplate>
@@ -580,18 +599,29 @@
                         <Border Grid.ColumnSpan="3" Style="{StaticResource TabBanner}">
                             <Grid>
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="3*" />
+                                    <ColumnDefinition Width="3.8*" />
                                     <ColumnDefinition Width="2.4*" />
                                     <ColumnDefinition Width="2*" />
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <DockPanel Margin="0,0,12,0" VerticalAlignment="Center">
-                                    <Image Source="{Binding GameLogo}" MaxWidth="96" MaxHeight="62" Margin="0,0,12,0"
+                                    <Image Source="{Binding GameLogo}" MaxWidth="76" MaxHeight="62" Margin="0,0,12,0"
                                            Stretch="Uniform" Visibility="{Binding HasGameLogo, Converter={StaticResource VisibleIf}}" />
                                     <StackPanel VerticalAlignment="Center">
                                         <TextBlock Text="ALL TIME" Foreground="#9ADFFF" FontSize="12" FontWeight="SemiBold" />
-                                        <TextBlock Text="{Binding GameName}" TextWrapping="Wrap" FontSize="19" FontWeight="SemiBold" />
+                                        <ComboBox x:Name="GamePicker" Margin="0,4,0,0" MinHeight="32"
+                                                  FontSize="16" FontWeight="SemiBold" BorderBrush="#56C9FC"
+                                                  ItemsSource="{Binding DataContext.GameOptions, ElementName=Root}"
+                                                  SelectedValuePath="Key" TextSearch.TextPath="DisplayName"
+                                                  SelectedValue="{Binding DataContext.SelectedGameName, ElementName=Root, Mode=TwoWay}"
+                                                  IsSynchronizedWithCurrentItem="False" AutomationProperties.Name="Game">
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding DisplayName}" TextWrapping="Wrap" />
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
                                     </StackPanel>
                                 </DockPanel>
                                 <Border Grid.Column="1" Style="{StaticResource Divider}">

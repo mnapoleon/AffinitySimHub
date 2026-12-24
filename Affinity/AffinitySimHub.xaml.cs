@@ -10,7 +10,7 @@ namespace Affinity
     public sealed class GameTabHeightConverter : IMultiValueConverter
     {
         public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture) =>
-            values[0] is GameDistanceTab && values[1] is double height
+            values[0] is AffinityGamesTab && values[1] is double height
                 ? Math.Max(620, height)
                 : double.PositiveInfinity;
 
@@ -53,7 +53,7 @@ namespace Affinity
             // One-way binding keeps initialization, refresh and Reset from requesting history.
             var combo = (ComboBox)sender;
             if (!combo.IsLoaded || !(combo.DataContext is GameDistanceTab tab) ||
-                !ReferenceEquals(tab, _plugin.SelectedTopLevelTab) ||
+                !ReferenceEquals(tab, _plugin.SelectedGameTab) ||
                 e.AddedItems.Count != 1 || !(e.AddedItems[0] is GameTabFilterOption period) ||
                 period.Key == tab.SelectedTimePeriodFilterKey)
                 return;

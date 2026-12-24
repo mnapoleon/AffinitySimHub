@@ -17,9 +17,117 @@ namespace Affinity.Tests
     public class ExplorerBindingTests
     {
         [TestMethod]
+        public void Games_DropdownKeepsSelectionAndPerGameFiltersAcrossRefreshes()
+        {
+            RunOnSta(() =>
+            {
+                var plugin = new AffinityPlugin();
+                Assert.AreEqual(3, plugin.TopLevelTabs.Count);
+                var games = plugin.TopLevelTabs[1];
+                plugin.SelectedTopLevelTab = games;
+                using (var host = new HwndSource(new HwndSourceParameters("Game picker", 900, 680) { WindowStyle = 0 }))
+                {
+                    var view = plugin.GetWPFSettingsControl(null);
+                    host.RootVisual = view;
+                    void Layout()
+                    {
+                        view.UpdateLayout();
+                        view.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                    }
+                    ComboBox Picker() => Descendants<ComboBox>(view).Single(c => c.Name == "GamePicker");
+                    ComboBox Period() => Descendants<ComboBox>(view).Single(c =>
+                        ReferenceEquals(c.ItemsSource, plugin.SelectedGameTab.TimePeriodFilterOptions));
+                    void Refresh(params string[] names)
+                    {
+                        var rows = names.Select(name => new DistanceSummary
+                        {
+                            GameName = name, TrackNameWithConfig = "spa", CarModel = "BMW", TotalDistanceKm = 10
+                        });
+                        AffinityOverviewSummaryTests.InvokeApplySummarySnapshot(plugin,
+                            AffinitySummaryBuilder.BuildSnapshot(rows, false, null), null);
+                        Layout();
+                    }
+
+                    Layout();
+                    Assert.IsTrue(Descendants<TextBlock>(view).Any(t => t.Name == "NoGames" && t.IsVisible));
+                    Refresh("AssettoCorsa", "iRacing");
+                    Assert.AreEqual("AssettoCorsa", Picker().SelectedValue);
+                    Assert.AreEqual(2, Picker().Items.Count);
+                    Period().SelectedIndex = 3;
+                    Picker().SelectedIndex = 1;
+                    Layout();
+                    Assert.AreEqual("iRacing", plugin.SelectedGameTab.GameName);
+                    Assert.AreEqual(0, Period().SelectedIndex);
+                    Assert.IsNotNull(plugin.SelectedGameTab.Explorer.Selected);
+                    var choices = Picker().ItemsSource;
+                    Refresh("AssettoCorsa", "iRacing");
+                    Assert.AreSame(choices, Picker().ItemsSource, "A totals update should leave the game list intact.");
+                    Refresh("AssettoCorsa", "Automobilista2", "iRacing");
+                    Assert.AreSame(games, plugin.SelectedTopLevelTab);
+                    Assert.AreEqual("iRacing", Picker().SelectedValue);
+                    Assert.AreEqual(3, Picker().Items.Count);
+                    Picker().SelectedIndex = 0;
+                    Layout();
+                    Assert.AreEqual(3, Period().SelectedIndex);
+                    Assert.IsNull(plugin.SelectedGameTab.Explorer.Selected);
+                    Refresh("AssettoCorsaCompetizione");
+                    Assert.AreEqual("AssettoCorsaCompetizione", Picker().SelectedValue);
+                    var label = Descendants<TextBlock>(Picker()).Single(t => t.Text == "Assetto Corsa Competizione");
+                    Assert.IsTrue(label.IsVisible && label.ActualWidth > 0 && label.ActualWidth <= Picker().ActualWidth);
+                    Refresh();
+                    Assert.IsNull(plugin.SelectedGameTab);
+                    Assert.IsTrue(Descendants<TextBlock>(view).Any(t => t.Name == "NoGames" && t.IsVisible));
+                }
+            });
+        }
+
+        [TestMethod]
         public void Explorer_BoundsLongListsAndResetsAnEmptyPeriod()
         {
             RunOnSta(VerifyExplorerBindings);
+        }
+
+        [DataTestMethod]
+        [DataRow(1280, 10)]
+        [DataRow(1280, 2)]
+        [DataRow(720, 2)]
+        public void Overview_ShareSwitchKeepsChartRowHeight(int width, int gameCount)
+        {
+            RunOnSta(() =>
+            {
+                var plugin = new AffinityPlugin();
+                var patterns = new AffinityPatternSnapshot
+                {
+                    HasSufficientData = true,
+                    DistanceShares = Enumerable.Range(1, gameCount)
+                        .Select(i => new OverviewShareRow { Label = $"Game {i}", MetricDisplay = "50 km" }).ToArray(),
+                    TrackShares = new[] { "Spa", "Monza", "Brands Hatch", "Other" }
+                        .Select(name => new AffinityTrackShare { Label = name, DistanceDisplayText = "25 km", SharePercent = 25 }).ToList()
+                };
+                AffinityOverviewSummaryTests.InvokeApplySummarySnapshot(plugin, new AffinitySummarySnapshot(), patterns);
+                using (var host = new HwndSource(new HwndSourceParameters("Share layout", width, 740) { WindowStyle = 0 }))
+                {
+                    var view = plugin.GetWPFSettingsControl(null);
+                    host.RootVisual = view;
+                    view.UpdateLayout();
+                    view.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                    var panel = Descendants<Border>(view).Single(b => b.Name == "DistancePatternPanel");
+                    var chart = Descendants<AffinityDonutChart>(panel).Single();
+                    double gameHeight = panel.ActualHeight;
+                    Assert.IsFalse(chart.IsVisible);
+
+                    Descendants<RadioButton>(panel).Single(b => b.Name == "TrackShareMode").IsChecked = true;
+                    view.UpdateLayout();
+                    Assert.IsTrue(chart.IsVisible);
+                    Assert.AreEqual(gameHeight, panel.ActualHeight, 0.1, "Switching to tracks moved the content below the charts.");
+                    Assert.IsTrue(Math.Min(chart.ActualHeight, chart.ActualWidth) > 180, "The donut should be larger than before.");
+
+                    Descendants<RadioButton>(panel).Single(b => b.Name == "GameShareMode").IsChecked = true;
+                    view.UpdateLayout();
+                    Assert.IsFalse(chart.IsVisible);
+                    Assert.AreEqual(gameHeight, panel.ActualHeight, 0.1);
+                }
+            });
         }
 
         [TestMethod]
@@ -62,9 +170,8 @@ namespace Affinity.Tests
                     var tracks = Descendants<RadioButton>(view).Single(c => c.Name == "TrackShareMode");
                     tracks.IsChecked = true;
                     view.UpdateLayout();
-                    var panels = Descendants<StackPanel>(view).ToArray();
-                    Assert.AreEqual(Visibility.Collapsed, panels.Single(p => p.Name == "GameSharePanel").Visibility);
-                    Assert.AreEqual(Visibility.Visible, panels.Single(p => p.Name == "TrackSharePanel").Visibility);
+                    Assert.IsFalse(shares.IsVisible);
+                    Assert.IsTrue(Descendants<AffinityDonutChart>(view).Single().IsVisible);
                     var period = Descendants<ComboBox>(view).Single(c => ReferenceEquals(c.ItemsSource, overview.PeriodOptions));
                     Assert.AreEqual(2, Descendants<ComboBox>(view).Count(), "Only Period and Rank by should remain.");
                     Assert.IsTrue(Descendants<TextBlock>(view).Any(t => t.Text == "All-time session trends"));
@@ -156,7 +263,7 @@ namespace Affinity.Tests
             var plugin = new AffinityPlugin();
             AffinityOverviewSummaryTests.InvokeApplySummarySnapshot(plugin, snapshot, null);
             var tab = snapshot.GameTabs.Single();
-            plugin.SelectedTopLevelTab = tab;
+            plugin.SelectedTopLevelTab = plugin.TopLevelTabs[1];
 
             // A non-visible presentation source lets the real Loaded and selection events run.
             using (var host = new HwndSource(new HwndSourceParameters("Explorer tests", 900, 820) { WindowStyle = 0 }))

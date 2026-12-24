@@ -375,6 +375,47 @@ namespace Affinity.Tests
             }
         }
 
+        [TestMethod]
+        public void Explorer_RelatedPercentagesFollowSelectionAndRanking()
+        {
+            RunOnSta(() =>
+            {
+                var plugin = new AffinityPlugin();
+                var snapshot = AffinitySummaryBuilder.BuildSnapshot(new[]
+                {
+                    new DistanceSummary { GameName = "iRacing", TrackNameWithConfig = "spa", CarModel = "A", TotalDistanceKm = 9, UsedTime = 60 },
+                    new DistanceSummary { GameName = "iRacing", TrackNameWithConfig = "spa", CarModel = "B", TotalDistanceKm = 3, UsedTime = 240 },
+                    new DistanceSummary { GameName = "iRacing", TrackNameWithConfig = "monza", CarModel = "A", TotalDistanceKm = 6, UsedTime = 40 }
+                }, false, null);
+                AffinityOverviewSummaryTests.InvokeApplySummarySnapshot(plugin, snapshot, null);
+                plugin.SelectedTopLevelTab = plugin.TopLevelTabs[1];
+                var tab = plugin.SelectedGameTab;
+                using (var host = new HwndSource(new HwndSourceParameters("Related shares", 900, 820) { WindowStyle = 0 }))
+                {
+                    var view = plugin.GetWPFSettingsControl(null);
+                    host.RootVisual = view;
+                    view.UpdateLayout();
+                    view.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                    void CheckShares(string header, params string[] expected)
+                    {
+                        view.UpdateLayout();
+                        var labels = Descendants<TextBlock>(view).Where(t => t.IsVisible).ToArray();
+                        Assert.AreEqual(header, labels.Single(t => t.Name == "RelatedMetricHeader").Text);
+                        CollectionAssert.AreEqual(expected, labels.Where(t => t.Name == "RelatedShare").Select(t => t.Text).ToArray());
+                    }
+                    CheckShares("Distance %", "75.0%", "25.0%");
+                    tab.SelectedSortModeKey = GameDistanceTab.SortByTimeDriven;
+                    CheckShares("Time %", "80.0%", "20.0%");
+                    tab.BrowseCars = true;
+                    tab.ExplorerSelectedKey = "A";
+                    CheckShares("Time %", "60.0%", "40.0%");
+                    tab.SelectedSortModeKey = GameDistanceTab.SortByRecentlyDriven;
+                    CheckShares("Last driven");
+                    Assert.IsTrue(Descendants<TextBlock>(view).Any(t => t.Name == "Date" && t.IsVisible));
+                }
+            });
+        }
+
         private static IEnumerable<T> Descendants<T>(DependencyObject parent) where T : DependencyObject
         {
             for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)

@@ -882,8 +882,8 @@
                                     <TextBlock Text="Time" DockPanel.Dock="Right" Style="{StaticResource Caption}" TextAlignment="Right" Width="90" Margin="0,0,14,0" />
                                     <TextBlock Text="{Binding DataContext.DistanceUnitLabel, ElementName=Root}" DockPanel.Dock="Right"
                                                Style="{StaticResource Caption}" TextAlignment="Right" Width="96" />
-                                    <TextBlock Text="Last driven" DockPanel.Dock="Right" Style="{StaticResource Caption}" TextAlignment="Right" Width="100"
-                                               x:Name="DateHeader" Visibility="Collapsed" />
+                                    <TextBlock x:Name="RelatedMetricHeader" Text="Distance %" DockPanel.Dock="Right"
+                                               Style="{StaticResource Caption}" TextAlignment="Right" Width="76" />
                                     <TextBlock x:Name="RelatedHeader" Text="Car" Style="{StaticResource Caption}" />
                                 </DockPanel>
                                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
@@ -904,6 +904,9 @@
                                                                    Width="90" TextAlignment="Right" />
                                                         <TextBlock Text="{Binding DistanceDisplay, StringFormat=N2}" DockPanel.Dock="Right"
                                                                    Width="96" FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Center" />
+                                                        <TextBlock x:Name="RelatedShare" DockPanel.Dock="Right" Width="76"
+                                                                   Text="{Binding BarFraction, StringFormat={}{0:0.0%}}"
+                                                                   Foreground="{StaticResource CarAccent}" TextAlignment="Right" VerticalAlignment="Center" />
                                                         <TextBlock Text="{Binding LastDrivenDisplay}" DockPanel.Dock="Right" Width="100" TextAlignment="Right"
                                                                    x:Name="Date" Visibility="Collapsed" Style="{StaticResource Caption}" />
                                                         <StackPanel Margin="0,0,6,0">
@@ -921,9 +924,11 @@
                                                 <DataTemplate.Triggers>
                                                     <DataTrigger Binding="{Binding DataContext.BrowseCars, RelativeSource={RelativeSource AncestorType=ItemsControl}}" Value="True">
                                                         <Setter TargetName="Bar" Property="Background" Value="{StaticResource TrackAccent}" />
+                                                        <Setter TargetName="RelatedShare" Property="Foreground" Value="{StaticResource TrackAccent}" />
                                                     </DataTrigger>
                                                     <DataTrigger Binding="{Binding DataContext.Explorer.ShowBars, RelativeSource={RelativeSource AncestorType=ItemsControl}}" Value="False">
                                                         <Setter TargetName="Track" Property="Visibility" Value="Collapsed" />
+                                                        <Setter TargetName="RelatedShare" Property="Visibility" Value="Collapsed" />
                                                         <Setter TargetName="Date" Property="Visibility" Value="Visible" />
                                                     </DataTrigger>
                                                 </DataTemplate.Triggers>
@@ -948,11 +953,13 @@
                         </DataTrigger>
                         <DataTrigger Binding="{Binding SelectedSortModeKey}" Value="TimeDriven">
                             <Setter TargetName="MetricHeader" Property="Text" Value="Time" />
+                            <Setter TargetName="RelatedMetricHeader" Property="Text" Value="Time %" />
                             <Setter TargetName="ShareLabel" Property="Text" Value="of time" />
                         </DataTrigger>
                         <DataTrigger Binding="{Binding SelectedSortModeKey}" Value="RecentlyDriven">
                             <Setter TargetName="MetricHeader" Property="Text" Value="Last driven" />
-                            <Setter TargetName="DateHeader" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="RelatedMetricHeader" Property="Text" Value="Last driven" />
+                            <Setter TargetName="RelatedMetricHeader" Property="Width" Value="100" />
                         </DataTrigger>
                         <DataTrigger Binding="{Binding Explorer.Selected.Layout}" Value="">
                             <Setter TargetName="LayoutLabel" Property="Visibility" Value="Collapsed" />

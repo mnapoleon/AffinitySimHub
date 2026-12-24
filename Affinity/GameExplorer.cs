@@ -96,8 +96,9 @@ namespace Affinity
 
             view.Selected = selected;
             double total = byTime ? view.PeriodSeconds : view.PeriodDistanceDisplay;
+            double selectedTotal = Metric(selected);
             if (total > 0)
-                view.SharePercent = Math.Min(100, 100 * Metric(selected) / total);
+                view.SharePercent = Math.Min(100, 100 * selectedTotal / total);
 
             var pairs = period.Where(r => (browseCars ? r.CarModel : r.TrackNameWithConfig) == selected.Key);
             if (browseCars)
@@ -113,13 +114,10 @@ namespace Affinity
                 view.Related = Cars(tab.ApplyResultLimit(tab.SortCarSummaries(cars)), localToday).ToList();
             }
 
-            if (view.ShowBars && view.Related.Count > 0)
-            {
-                double maximum = Metric(view.Related[0]);
-                if (maximum > 0)
-                    foreach (var row in view.Related)
-                        row.BarFraction = Metric(row) / maximum;
-            }
+            // Related rows share the selection's full period total, including rows outside the result limit.
+            if (view.ShowBars && selectedTotal > 0)
+                foreach (var row in view.Related)
+                    row.BarFraction = Math.Min(1, Metric(row) / selectedTotal);
 
             return view;
 

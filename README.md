@@ -344,6 +344,8 @@ Below the totals, **Top 3 tracks** and **Top 3 cars** rank the selected game's t
 
 Use **Tracks** or **Cars** to explore that game. Period, ranking, search, and result limits only affect the explorer below the banner. Switching games, visiting another tab, or refreshing the data keeps each game's filters and selection during the session. If the selected game disappears, Affinity selects the first available game.
 
+Select a track to see each car's share of the distance or driving time on that track. Select a car to see each track's share of that car's distance or driving time. The bars and percentages follow **Rank by** and use the selected period's full total, including rows hidden by **Top 5** or **Top 10**. **Recently driven** shows dates in place of the bars and percentages.
+
 The Settings tab shows the plugin version and database path in the header. Choose **Kilometers** or **Miles** to refresh the distance displays immediately. Turn on **Log telemetry** to select games in the per-game logging panel. Turning logging off preserves those selections.
 
 **Save** writes the current preferences and shows the result beside the buttons. **Restore Defaults** saves kilometers and turns off logging for all games.

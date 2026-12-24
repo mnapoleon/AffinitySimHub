@@ -1,0 +1,459 @@
+{
+  "SettingsBuilder": {
+    "Settings": [
+      {
+        "$type": "SimHub.Plugins.SettingsBuilderModule.ComboboxEntry, SimHub.Plugins",
+        "Options": [
+          {
+            "Key": "km",
+            "Label": "Kilometers"
+          },
+          {
+            "Key": "mi",
+            "Label": "Miles"
+          }
+        ],
+        "PropertyName": "Units",
+        "DefaultValue": "km",
+        "TypeName": "ComboboxEntry",
+        "Label": "Distance units",
+        "Id": "8f53139a-14aa-4945-93a5-75d2dbe63379"
+      }
+    ],
+    "IsEditMode": false
+  },
+  "DashboardDebugManager": {
+    "_dashSettingsStores": {}
+  },
+  "Version": 2,
+  "Id": "3c30ad9d-001d-49f4-8fc3-068c6a046625",
+  "BaseHeight": 216,
+  "BaseWidth": 448,
+  "BackgroundColor": "#00000000",
+  "Screens": [
+    {
+      "RenderingSkip": 0,
+      "Name": "Distance",
+      "InGameScreen": true,
+      "IdleScreen": true,
+      "PitScreen": false,
+      "ScreenId": "c3b1c36c-6c4b-4226-9269-a1408567f5ad",
+      "AllowOverlays": true,
+      "IsForegroundLayer": false,
+      "IsOverlayLayer": false,
+      "OverlayTriggerExpression": {
+        "Expression": ""
+      },
+      "ScreenEnabledExpression": {
+        "Expression": ""
+      },
+      "OverlayMaxDuration": 0,
+      "OverlayMinDuration": 0,
+      "IsBackgroundLayer": false,
+      "BackgroundColor": "#00FFFFFF",
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.ImageItem, SimHub.Plugins",
+          "Image": "Panel",
+          "AutoSize": false,
+          "BackgroundColor": "#00FFFFFF",
+          "Height": 216,
+          "Left": 0,
+          "Top": 0,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "Width": 448,
+          "Name": "Affinity panel",
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "IsTextItem": true,
+          "Font": "Segoe UI",
+          "FontWeight": "Bold",
+          "FontSize": 13,
+          "Text": "STANDBY",
+          "TextColor": "#FFC3CFD9",
+          "HorizontalAlignment": 2,
+          "VerticalAlignment": 1,
+          "BackgroundColor": "#00FFFFFF",
+          "Height": 32,
+          "Left": 158,
+          "Top": 4,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "Width": 270,
+          "Name": "Game",
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 200,
+          "Bindings": {
+            "Text": {
+              "Formula": {
+                "JSExt": 0,
+                "Interpreter": 1,
+                "Expression": "if (!$prop('AffinityPlugin.Affinity.IsGameRunning') || !$prop('AffinityPlugin.Affinity.CarModel')) return 'STANDBY';\nvar name = String($prop('AffinityPlugin.Affinity.GameName') || '').trim().replace(/([a-z])([A-Z])/g, '$1 $2').toUpperCase();\nif (!name) return 'STANDBY';\nreturn name.length > 30 ? name.slice(0, 29).trim() + '…' : name;"
+              },
+              "Mode": 2
+            }
+          }
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "IsTextItem": true,
+          "Font": "Segoe UI",
+          "FontWeight": "SemiBold",
+          "FontSize": 17,
+          "Text": "Current car",
+          "TextColor": "#FFF2F6FA",
+          "HorizontalAlignment": 0,
+          "VerticalAlignment": 1,
+          "BackgroundColor": "#00FFFFFF",
+          "Height": 28,
+          "Left": 63,
+          "Top": 113,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "Width": 203,
+          "Name": "Car name",
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 200,
+          "Bindings": {
+            "Text": {
+              "Formula": {
+                "JSExt": 0,
+                "Interpreter": 1,
+                "Expression": "var name = String($prop('AffinityPlugin.Affinity.CarModel') || '').trim();\nif (!name) return 'Current car';\nreturn name.length > 21 ? name.slice(0, 20).trim() + '…' : name;"
+              },
+              "Mode": 2
+            }
+          }
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "IsTextItem": true,
+          "Font": "Segoe UI",
+          "FontWeight": "Bold",
+          "FontSize": 11.5,
+          "Text": "ALL TRACKS",
+          "TextColor": "#FF9EAFBF",
+          "HorizontalAlignment": 0,
+          "VerticalAlignment": 1,
+          "BackgroundColor": "#00FFFFFF",
+          "Height": 18,
+          "Left": 63,
+          "Top": 138,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "Width": 198,
+          "Name": "Car scope",
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "IsTextItem": true,
+          "Font": "Segoe UI",
+          "FontWeight": "SemiBold",
+          "FontSize": 17,
+          "Text": "Current track",
+          "TextColor": "#FFF2F6FA",
+          "HorizontalAlignment": 0,
+          "VerticalAlignment": 1,
+          "BackgroundColor": "#00FFFFFF",
+          "Height": 28,
+          "Left": 63,
+          "Top": 167,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "Width": 203,
+          "Name": "Track name",
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 200,
+          "Bindings": {
+            "Text": {
+              "Formula": {
+                "JSExt": 0,
+                "Interpreter": 1,
+                "Expression": "var name = String($prop('AffinityPlugin.Affinity.TrackName') || '').trim();\nif (!name) return 'Current track';\nreturn name.length > 21 ? name.slice(0, 20).trim() + '…' : name;"
+              },
+              "Mode": 2
+            }
+          }
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "IsTextItem": true,
+          "Font": "Segoe UI",
+          "FontWeight": "Bold",
+          "FontSize": 11.5,
+          "Text": "ALL CARS",
+          "TextColor": "#FF9EAFBF",
+          "HorizontalAlignment": 0,
+          "VerticalAlignment": 1,
+          "BackgroundColor": "#00FFFFFF",
+          "Height": 18,
+          "Left": 63,
+          "Top": 192,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "Width": 198,
+          "Name": "Track scope",
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "IsTextItem": true,
+          "Font": "Bahnschrift",
+          "FontWeight": "Bold",
+          "FontSize": 46,
+          "Text": "—",
+          "TextColor": "#FFC2FB57",
+          "HorizontalAlignment": 2,
+          "VerticalAlignment": 1,
+          "BackgroundColor": "#00FFFFFF",
+          "Height": 60,
+          "Left": 156,
+          "Top": 45,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "Width": 237,
+          "Name": "Combo distance",
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 200,
+          "Bindings": {
+            "Text": {
+              "FormatString": "#,##0.0",
+              "Formula": {
+                "Expression": "if([Settings.Units.Key] == 'mi', [AffinityPlugin.Affinity.ComboDistanceMiles], [AffinityPlugin.Affinity.ComboDistanceKm])"
+              },
+              "Mode": 2
+            }
+          }
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "IsTextItem": true,
+          "Font": "Segoe UI",
+          "FontWeight": "SemiBold",
+          "FontSize": 17,
+          "Text": "km",
+          "TextColor": "#FFC2FB57",
+          "HorizontalAlignment": 0,
+          "VerticalAlignment": 1,
+          "BackgroundColor": "#00FFFFFF",
+          "Height": 28,
+          "Left": 401,
+          "Top": 68,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "Width": 43,
+          "Name": "Combo unit",
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 200,
+          "Bindings": {
+            "Text": {
+              "Formula": {
+                "Expression": "if([Settings.Units.Key] == 'mi', 'mi', 'km')"
+              },
+              "Mode": 2
+            }
+          }
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "IsTextItem": true,
+          "Font": "Bahnschrift",
+          "FontWeight": "Bold",
+          "FontSize": 27,
+          "Text": "—",
+          "TextColor": "#FFF5F9FC",
+          "HorizontalAlignment": 2,
+          "VerticalAlignment": 1,
+          "BackgroundColor": "#00FFFFFF",
+          "Height": 44,
+          "Left": 265,
+          "Top": 114,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "Width": 128,
+          "Name": "Car distance",
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 200,
+          "Bindings": {
+            "Text": {
+              "FormatString": "#,##0.0",
+              "Formula": {
+                "Expression": "if([Settings.Units.Key] == 'mi', [AffinityPlugin.Affinity.CarDistanceMiles], [AffinityPlugin.Affinity.CarDistanceKm])"
+              },
+              "Mode": 2
+            }
+          }
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "IsTextItem": true,
+          "Font": "Segoe UI",
+          "FontWeight": "SemiBold",
+          "FontSize": 14,
+          "Text": "km",
+          "TextColor": "#FFACBDCA",
+          "HorizontalAlignment": 0,
+          "VerticalAlignment": 1,
+          "BackgroundColor": "#00FFFFFF",
+          "Height": 28,
+          "Left": 401,
+          "Top": 125,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "Width": 43,
+          "Name": "Car unit",
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 200,
+          "Bindings": {
+            "Text": {
+              "Formula": {
+                "Expression": "if([Settings.Units.Key] == 'mi', 'mi', 'km')"
+              },
+              "Mode": 2
+            }
+          }
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "IsTextItem": true,
+          "Font": "Bahnschrift",
+          "FontWeight": "Bold",
+          "FontSize": 27,
+          "Text": "—",
+          "TextColor": "#FFF5F9FC",
+          "HorizontalAlignment": 2,
+          "VerticalAlignment": 1,
+          "BackgroundColor": "#00FFFFFF",
+          "Height": 44,
+          "Left": 265,
+          "Top": 168,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "Width": 128,
+          "Name": "Track distance",
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 200,
+          "Bindings": {
+            "Text": {
+              "FormatString": "#,##0.0",
+              "Formula": {
+                "Expression": "if([Settings.Units.Key] == 'mi', [AffinityPlugin.Affinity.TrackDistanceMiles], [AffinityPlugin.Affinity.TrackDistanceKm])"
+              },
+              "Mode": 2
+            }
+          }
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "IsTextItem": true,
+          "Font": "Segoe UI",
+          "FontWeight": "SemiBold",
+          "FontSize": 14,
+          "Text": "km",
+          "TextColor": "#FFACBDCA",
+          "HorizontalAlignment": 0,
+          "VerticalAlignment": 1,
+          "BackgroundColor": "#00FFFFFF",
+          "Height": 28,
+          "Left": 401,
+          "Top": 179,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "Width": 43,
+          "Name": "Track unit",
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 200,
+          "Bindings": {
+            "Text": {
+              "Formula": {
+                "Expression": "if([Settings.Units.Key] == 'mi', 'mi', 'km')"
+              },
+              "Mode": 2
+            }
+          }
+        }
+      ],
+      "MinimumRefreshIntervalMS": 0
+    }
+  ],
+  "SnapToGrid": false,
+  "HideLabels": false,
+  "ShowForeground": true,
+  "ForegroundOpacity": 100,
+  "ShowBackground": true,
+  "BackgroundOpacity": 100,
+  "ShowBoundingRectangles": false,
+  "GridSize": 4,
+  "Images": [
+    {
+      "Name": "Panel",
+      "Extension": ".png",
+      "Modified": false,
+      "Optimized": true,
+      "Width": 896,
+      "Height": 432,
+      "Length": 40090,
+      "MD5": "cd817623b4ff44abbf6fea79d207a3e3"
+    }
+  ],
+  "Metadata": {
+    "SettingsBuilder": {
+      "Settings": [
+        {
+          "$type": "SimHub.Plugins.SettingsBuilderModule.ComboboxEntry, SimHub.Plugins",
+          "Options": [
+            {
+              "Key": "km",
+              "Label": "Kilometers"
+            },
+            {
+              "Key": "mi",
+              "Label": "Miles"
+            }
+          ],
+          "PropertyName": "Units",
+          "DefaultValue": "km",
+          "TypeName": "ComboboxEntry",
+          "Label": "Distance units",
+          "Id": "8f53139a-14aa-4945-93a5-75d2dbe63379"
+        }
+      ],
+      "IsEditMode": false
+    },
+    "ScreenCount": 1,
+    "InGameScreensIndexs": [
+      0
+    ],
+    "IdleScreensIndexs": [
+      0
+    ],
+    "MainPreviewIndex": 0,
+    "IsOverlay": true,
+    "OverlaySizeWarning": false,
+    "MetadataVersion": 2,
+    "EnableOnDashboardMessaging": false,
+    "PitScreensIndexs": [],
+    "PreferredTouchMode": 0,
+    "SimHubVersion": "9.13.14",
+    "Title": "Affinity Distance",
+    "Description": "All-time distances for the current car and track combination, car across tracks, and track across cars. Requires the Affinity plugin.",
+    "Author": "Affinity",
+    "Width": 448,
+    "Height": 216,
+    "DashboardVersion": "1.0.0"
+  },
+  "ShowOnScreenControls": false,
+  "IsOverlay": true,
+  "EnableClickThroughOverlay": true,
+  "EnableOnDashboardMessaging": false,
+  "UseStrictJSIsolation": false,
+  "AccurateWebBrushes": true,
+  "UseStrictJSIsolationWarning": true
+}

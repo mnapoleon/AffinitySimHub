@@ -166,8 +166,9 @@ jobs:
             ""
             "## Installation"
             "1. Verify the published SHA-256 checksum before extracting the ZIP."
-            "2. Extract the ZIP into your SimHub installation folder."
-            "3. Restart SimHub after copying the files."
+            "2. Close SimHub. Back up any edits to the bundled Affinity Distance or Affinity Distance Slim templates before upgrading."
+            "3. Extract the ZIP contents directly into your SimHub installation folder, preserving the folder structure."
+            "4. Start SimHub and enable Affinity if prompted. To display distances, add Affinity Distance or Affinity Distance Slim to a layout in Dash Studio > Overlays."
             ""
             "## Changes Since Last Release"
             $commitLines
@@ -188,57 +189,11 @@ jobs:
         shell: pwsh
         run: |
           $tag = '${{ steps.version.outputs.tag }}'
-          $buildOutput = '.\Affinity\bin\Release\net48'
-          $artifactDir = Join-Path $env:RUNNER_TEMP 'affinity-release'
-          $stageDir = Join-Path $artifactDir 'payload'
           $assetName = "Affinity-$tag.zip"
-          $assetPath = Join-Path $artifactDir $assetName
+          $assetPath = Join-Path $env:RUNNER_TEMP $assetName
           $hashName = "$assetName.sha256"
-          $hashPath = Join-Path $artifactDir $hashName
-
-          $requiredFiles = @(
-            'Affinity.dll'
-            'System.Data.SQLite.dll'
-            'x64\SQLite.Interop.dll'
-            'x86\SQLite.Interop.dll'
-            'PluginsData\Affinity\sqlite-native\x64\SQLite.Interop.dll'
-            'PluginsData\Affinity\sqlite-native\x86\SQLite.Interop.dll'
-          )
-
-          foreach ($requiredFile in $requiredFiles) {
-            $requiredPath = Join-Path $buildOutput $requiredFile
-            if (-not (Test-Path -LiteralPath $requiredPath)) {
-              throw "Release output is missing required archive file: $requiredPath"
-            }
-          }
-
-          Remove-Item -LiteralPath $artifactDir -Recurse -Force -ErrorAction SilentlyContinue
-          New-Item -ItemType Directory -Path $stageDir -Force | Out-Null
-
-          foreach ($requiredFile in $requiredFiles) {
-            $sourcePath = Join-Path $buildOutput $requiredFile
-            $destinationPath = Join-Path $stageDir $requiredFile
-            $destinationDir = Split-Path -Path $destinationPath -Parent
-
-            if (-not (Test-Path -LiteralPath $destinationDir)) {
-              New-Item -ItemType Directory -Path $destinationDir -Force | Out-Null
-            }
-
-            Copy-Item -LiteralPath $sourcePath -Destination $destinationPath -Force
-          }
-
-          Compress-Archive -Path (Join-Path $stageDir '*') -DestinationPath $assetPath -Force
-
-          if (-not (Test-Path -LiteralPath $assetPath)) {
-            throw "Release archive was not created at $assetPath"
-          }
-
-          $hash = (Get-FileHash -LiteralPath $assetPath -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  $assetName" | Set-Content -Path $hashPath -Encoding ascii
-
-          if (-not (Test-Path -LiteralPath $hashPath)) {
-            throw "Release checksum file was not created at $hashPath"
-          }
+          $hashPath = "$assetPath.sha256"
+          .\.github\scripts\New-AffinityPackage.ps1 -ArchivePath $assetPath
 
           "asset_name=$assetName" >> $env:GITHUB_OUTPUT
           "asset_path=$assetPath" >> $env:GITHUB_OUTPUT

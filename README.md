@@ -35,6 +35,37 @@ The current SimHub UI includes:
 - a track and car explorer for the selected game
 - per-game period, sort, and top-count filters with a clear action
 
+## Dashboard and overlay distance
+
+### Affinity Distance overlays
+
+**Affinity Distance** shows the active game, car, and track names with all three distance totals.
+
+![Affinity Distance overlay with sample values](DashTemplates/Affinity%20Distance/Affinity%20Distance.djson.png)
+
+**Affinity Distance Slim** fits the same totals into one row at one-third the height. **Combo** covers the current car and layout, **Car** covers all tracks, and **Track** covers all cars in the active game.
+
+![Affinity Distance Slim overlay with sample values](DashTemplates/Affinity%20Distance%20Slim/Affinity%20Distance%20Slim.djson.png)
+
+Both templates install with the [release or beta ZIP](#verify-and-install-a-release). In SimHub, enable Affinity, open **Dash Studio → Overlays**, and add either template to a new or existing layout. Position the overlay and save the layout. **Distance units** defaults to kilometers and can be switched to miles independently of the plugin display settings.
+
+For a manual template update, close SimHub and copy the complete [Affinity Distance](DashTemplates/Affinity%20Distance) or [Affinity Distance Slim](DashTemplates/Affinity%20Distance%20Slim) folder into the SimHub `DashTemplates` directory. Keep the artwork and metadata files alongside each `.djson` file.
+
+### Custom dashboards
+
+In SimHub Dash Studio, search for `AffinityPlugin` in the property picker or paste one of these NCalc expressions into a text binding. All totals are scoped to the active game.
+
+| Distance | Kilometers | Miles |
+| --- | --- | --- |
+| Current car on this track layout, all sessions | `[AffinityPlugin.Affinity.ComboDistanceKm]` | `[AffinityPlugin.Affinity.ComboDistanceMiles]` |
+| Current car across all tracks | `[AffinityPlugin.Affinity.CarDistanceKm]` | `[AffinityPlugin.Affinity.CarDistanceMiles]` |
+| Current track layout across all cars | `[AffinityPlugin.Affinity.TrackDistanceKm]` | `[AffinityPlugin.Affinity.TrackDistanceMiles]` |
+| Current session only | `[AffinityPlugin.Affinity.SessionDistanceKm]` | `[AffinityPlugin.Affinity.SessionDistanceMiles]` |
+
+For example, `round([AffinityPlugin.Affinity.ComboDistanceKm], 2)` rounds the total to two decimal places. Use `[AffinityPlugin.Affinity.GameName]`, `[AffinityPlugin.Affinity.TrackName]`, and `[AffinityPlugin.Affinity.CarModel]` to label the distance.
+
+The combo, car, and track totals include saved distance and live progress. They follow game, layout, and car changes automatically and return zero when tracking is inactive. Both units are available regardless of Affinity's display settings or period filters. Existing `CurrentContextDistanceKm` and `CurrentContextDistanceMiles` bindings continue to work.
+
 ## Supported Games
 
 The plugin currently recognizes:
@@ -293,6 +324,8 @@ If SimHub is open and a DLL is locked, do not force the copy. Close or restart S
 
 GitHub releases are built by [.github/workflows/release.yml](.github/workflows/release.yml). The release workflow builds the plugin and uploads a ZIP payload plus a matching `.sha256` file as release assets.
 
+Release, beta, and CI use [New-AffinityPackage.ps1](.github/scripts/New-AffinityPackage.ps1) to package the six runtime files and both overlays. Each template includes the `.djson`, `.metadata`, `.ressources`, and two PNG previews. Screen positions are personal, so the package leaves `OverlayLayouts` untouched. It also excludes the track map, settings, and driving history.
+
 ### Beta ZIP
 
 Manual beta packages are built by [.github/workflows/beta-package.yml](.github/workflows/beta-package.yml). Run that workflow from the Actions tab, choose the semantic version bump, and download the uploaded artifact to get a ZIP payload plus matching `.sha256` file without creating a tag or GitHub release.
@@ -305,7 +338,11 @@ Before extracting the ZIP into your SimHub installation folder, verify its SHA-2
 Get-FileHash .\Affinity-v0.1.2.zip -Algorithm SHA256
 ```
 
-Compare that hash with `Affinity-v0.1.2.zip.sha256`, then extract the ZIP into `C:\Program Files (x86)\SimHub\` and restart SimHub. The ZIP includes both the standard `x86`/`x64` SQLite native DLL layout and backup copies under `PluginsData\Affinity\sqlite-native\`.
+Compare the hash with `Affinity-v0.1.2.zip.sha256`. For a beta, unpack the GitHub artifact first and verify the ZIP inside it.
+
+1. Close SimHub. If you customized either bundled template, back it up before upgrading. Extracting the ZIP can replace files with the same names.
+2. Extract the ZIP contents directly into the SimHub installation folder, usually `C:\Program Files (x86)\SimHub\`. Preserve the folder structure. `Affinity.dll` should sit beside `SimHubWPF.exe`, with both overlay folders under `DashTemplates\`.
+3. Start SimHub and enable Affinity if prompted. Choose an [overlay](#affinity-distance-overlays) in Dash Studio and save your layout.
 
 ### Stub-based development and tests
 

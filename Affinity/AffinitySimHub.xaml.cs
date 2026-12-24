@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel;
 using System.Globalization;
 using System.Windows.Data;
 using System.Windows;
@@ -26,6 +27,13 @@ namespace Affinity
         {
             _plugin = plugin;
             InitializeComponent();
+            Resources.MergedDictionaries.Add(AffinityPalette.CreateResources(plugin.UseClassicTheme));
+            PropertyChangedEventManager.AddHandler(plugin, ThemeChanged, nameof(AffinityPlugin.UseClassicTheme));
+        }
+
+        private void ThemeChanged(object sender, PropertyChangedEventArgs args)
+        {
+            Resources.MergedDictionaries[0] = AffinityPalette.CreateResources(_plugin.UseClassicTheme);
         }
 
         private void SaveButton_Click(object sender, RoutedEventArgs e)

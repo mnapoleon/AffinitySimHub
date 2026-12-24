@@ -6,6 +6,8 @@ namespace Affinity
     {
         public bool DisplayInMiles { get; set; }
 
+        public bool UseClassicTheme { get; set; }
+
         public bool EnableDebugLogging { get; set; }
 
         public Dictionary<string, bool> GameDebugLogging { get; set; } = new Dictionary<string, bool>();
@@ -13,6 +15,7 @@ namespace Affinity
         public void Reset()
         {
             DisplayInMiles = false;
+            UseClassicTheme = false;
             EnableDebugLogging = false;
             GameDebugLogging = new Dictionary<string, bool>();
         }

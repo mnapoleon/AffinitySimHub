@@ -126,6 +126,7 @@ namespace Affinity.Tests
             AffinitySettings settings = new AffinitySettings
             {
                 DisplayInMiles = true,
+                UseClassicTheme = true,
                 EnableDebugLogging = true,
                 GameDebugLogging = new Dictionary<string, bool>
                 {
@@ -136,6 +137,7 @@ namespace Affinity.Tests
             settings.Reset();
 
             Assert.IsFalse(settings.DisplayInMiles);
+            Assert.IsFalse(settings.UseClassicTheme);
             Assert.IsFalse(settings.EnableDebugLogging);
             Assert.AreEqual(0, settings.GameDebugLogging.Count);
         }
@@ -160,6 +162,34 @@ namespace Affinity.Tests
                 new[] { nameof(AffinityPlugin.IsDebugLoggingEnabled), nameof(AffinityPlugin.IsDebugLoggingEnabled) },
                 changedProperties.Where(name => name == nameof(AffinityPlugin.IsDebugLoggingEnabled)).ToList());
             Assert.IsFalse(plugin.Settings.EnableDebugLogging);
+        }
+
+        [TestMethod]
+        public void ColorTheme_OlderSettingsDefaultToLimeAndClassicChoiceSurvivesSave()
+        {
+            var plugin = new AffinityPlugin();
+            string path = Path.GetTempFileName();
+            try
+            {
+                SetSettingsPath(plugin, path);
+                var load = typeof(AffinityPlugin).GetMethod("LoadSettings", BindingFlags.NonPublic | BindingFlags.Instance);
+                AffinitySettings ReadSettings() => (AffinitySettings)load.Invoke(plugin, null);
+
+                File.WriteAllText(path, "{\"DisplayInMiles\":true}");
+                var old = ReadSettings();
+                Assert.IsTrue(old.DisplayInMiles);
+                Assert.IsFalse(old.UseClassicTheme);
+                plugin.UseClassicTheme = true;
+                plugin.SaveSettings();
+                Assert.IsTrue(ReadSettings().UseClassicTheme);
+                plugin.ResetSettings();
+                Assert.IsFalse(plugin.UseClassicTheme);
+                Assert.IsFalse(ReadSettings().UseClassicTheme);
+            }
+            finally
+            {
+                File.Delete(path);
+            }
         }
 
         [TestMethod]

@@ -17,6 +17,72 @@ namespace Affinity.Tests
     public class ExplorerBindingTests
     {
         [TestMethod]
+        public void OverlayGreen_IsLocalToAffinityAndFollowsTabSelection()
+        {
+            RunOnSta(() =>
+            {
+                var plugin = new AffinityPlugin();
+                var view = plugin.GetWPFSettingsControl(null);
+                var parent = new Border { Child = view };
+                parent.Resources["AccentBaseColorBrush"] = Brushes.Blue;
+                using (var host = new HwndSource(new HwndSourceParameters("Affinity colors", 900, 680) { WindowStyle = 0 }))
+                {
+                    host.RootVisual = parent;
+                    parent.UpdateLayout();
+                    var tabs = Descendants<TabControl>(view).Single();
+                    var green = Color.FromRgb(0xC2, 0xFB, 0x57);
+                    Assert.AreEqual(green, ((SolidColorBrush)tabs.FindResource("AccentBaseColorBrush")).Color);
+                    Assert.AreSame(Brushes.Blue, parent.FindResource("AccentBaseColorBrush"));
+                    Assert.AreEqual(green, ((SolidColorBrush)Descendants<ExplorerShareRing>(view).Single().Stroke).Color);
+                    foreach (var tab in plugin.TopLevelTabs)
+                    {
+                        tabs.SetCurrentValue(TabControl.SelectedItemProperty, tab);
+                        view.UpdateLayout();
+                        Assert.AreSame(tab, plugin.SelectedTopLevelTab);
+                        var item = (TabItem)tabs.ItemContainerGenerator.ContainerFromItem(tab);
+                        Assert.IsTrue(Descendants<Border>(item).Any(b => (b.Background as SolidColorBrush)?.Color == green),
+                            "The active tab should use the overlay green.");
+                        var label = Descendants<TextBlock>(item).Single(t => t.Name == "TabLabel");
+                        Assert.AreEqual(Color.FromRgb(0x16, 0x20, 0x0E), ((SolidColorBrush)label.Foreground).Color);
+                    }
+                }
+            });
+        }
+
+        [TestMethod]
+        public void ThemePicker_SwitchesBothAccentsWithoutChangingTabsOrUnits()
+        {
+            RunOnSta(() =>
+            {
+                var plugin = new AffinityPlugin { UseClassicTheme = true, DisplayInMiles = true };
+                plugin.SelectedTopLevelTab = plugin.TopLevelTabs[2];
+                using (var host = new HwndSource(new HwndSourceParameters("Theme picker", 720, 540) { WindowStyle = 0 }))
+                {
+                    var view = plugin.GetWPFSettingsControl(null);
+                    host.RootVisual = view;
+                    view.UpdateLayout();
+                    var picker = Descendants<ComboBox>(view).Single(c => c.Name == "ThemePicker");
+                    Assert.AreEqual(1, picker.SelectedIndex);
+                    foreach (bool classic in new[] { false, true })
+                    {
+                        picker.SetCurrentValue(ComboBox.SelectedIndexProperty, classic ? 1 : 0);
+                        view.UpdateLayout();
+                        Assert.AreEqual(classic ? "Classic blue and orange" : "Lime and lavender",
+                            Descendants<TextBlock>(picker).Single(t => t.Name == "ThemeLabel").Text);
+                        Assert.AreEqual(classic, plugin.Settings.UseClassicTheme);
+                        Assert.AreSame(plugin.TopLevelTabs[2], plugin.SelectedTopLevelTab);
+                        Assert.IsTrue(plugin.DisplayInMiles);
+                        Assert.AreEqual(classic ? "#FF56C9FC" : "#FFC2FB57", view.FindResource("TrackAccent").ToString());
+                        Assert.AreEqual(classic ? "#FFFFBD73" : "#FFC4ADFF", view.FindResource("CarAccent").ToString());
+                        var item = Descendants<TabItem>(view).Single(t => t.IsSelected);
+                        Assert.IsTrue(Descendants<Border>(item).Any(b => b.Background?.ToString() ==
+                            (classic ? "#FF119EDA" : "#FFC2FB57")));
+                    }
+                }
+            });
+        }
+
+        [TestMethod]
         public void Games_DropdownKeepsSelectionAndPerGameFiltersAcrossRefreshes()
         {
             RunOnSta(() =>
@@ -186,8 +252,8 @@ namespace Affinity.Tests
                     HasSufficientData = true,
                     DistanceShares = Enumerable.Range(1, gameCount)
                         .Select(i => new OverviewShareRow { Label = $"Game {i}", MetricDisplay = "50 km" }).ToArray(),
-                    TrackShares = new[] { "Spa", "Monza", "Brands Hatch", "Other" }
-                        .Select(name => new AffinityTrackShare { Label = name, DistanceDisplayText = "25 km", SharePercent = 25 }).ToList()
+                    TrackShares = new[] { "Spa", "Monza", "Brands Hatch", "Imola", "Other" }
+                        .Select(name => new AffinityTrackShare { Label = name, DistanceDisplayText = "20 km", SharePercent = 20 }).ToList()
                 };
                 AffinityOverviewSummaryTests.InvokeApplySummarySnapshot(plugin, new AffinitySummarySnapshot(), patterns);
                 using (var host = new HwndSource(new HwndSourceParameters("Share layout", width, 740) { WindowStyle = 0 }))
@@ -204,6 +270,19 @@ namespace Affinity.Tests
                     Descendants<RadioButton>(panel).Single(b => b.Name == "TrackShareMode").IsChecked = true;
                     view.UpdateLayout();
                     Assert.IsTrue(chart.IsVisible);
+                    var legend = Descendants<ItemsControl>(panel).Single(c => ReferenceEquals(c.ItemsSource, patterns.TrackShares));
+                    foreach (bool classic in new[] { false, true })
+                    {
+                        plugin.UseClassicTheme = classic;
+                        view.UpdateLayout();
+                        var colors = Descendants<System.Windows.Shapes.Ellipse>(legend)
+                            .Select(dot => ((SolidColorBrush)dot.Fill).Color).ToArray();
+                        Assert.AreEqual(5, colors.Distinct().Count());
+                        Assert.AreEqual(classic ? "#FF2CB7F0" : "#FFC2FB57", colors[0].ToString());
+                        CollectionAssert.AreEqual(Enumerable.Range(0, 5).Select(i => ((SolidColorBrush)chart.GetSegmentBrush(i)).Color).ToArray(),
+                            colors, "Legend colors must match the donut segments in order.");
+                        Assert.IsTrue(Descendants<AffinitySparkline>(view).All(line => ((SolidColorBrush)line.Stroke).Color == colors[0]));
+                    }
                     Assert.AreEqual(gameHeight, panel.ActualHeight, 0.1, "Switching to tracks moved the content below the charts.");
                     Assert.IsTrue(Math.Min(chart.ActualHeight, chart.ActualWidth) > 180, "The donut should be larger than before.");
 

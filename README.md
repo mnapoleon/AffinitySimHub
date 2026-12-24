@@ -24,6 +24,8 @@ Affinity currently:
 - supports both kilometers and miles in the UI
 - writes optional per-game telemetry debug logs
 
+Affinity defaults to the distance overlays' lime green (`#C2FB57`) for the active tab, track highlights, and charts. Lavender (`#C4ADFF`) highlights cars. The theme applies only to Affinity.
+
 The current SimHub UI includes:
 
 - an all-time distance, time, and game count header
@@ -233,6 +235,7 @@ Affinity stores user settings separately from distance data.
 Settings currently include:
 
 - distance unit preference
+- color theme
 - debug logging enabled/disabled
 - per-game debug logging toggles
 
@@ -385,7 +388,9 @@ Select a track to see each car's share of the distance or driving time on that t
 
 The Settings tab shows the plugin version and database path in the header. Choose **Kilometers** or **Miles** to refresh the distance displays immediately. Turn on **Log telemetry** to select games in the per-game logging panel. Turning logging off preserves those selections.
 
-**Save** writes the current preferences and shows the result beside the buttons. **Restore Defaults** saves kilometers and turns off logging for all games.
+Under **Settings → Color theme**, choose **Lime and lavender** or **Classic blue and orange**. The change takes effect immediately. Older settings files use lime and lavender until you choose a theme.
+
+**Save** writes the current preferences and shows the result beside the buttons. **Restore Defaults** saves lime and lavender, selects kilometers, and turns off logging for all games.
 
 The UI implementation lives in [AffinitySimHub.xaml](Affinity/AffinitySimHub.xaml) and [AffinitySimHub.xaml.cs](Affinity/AffinitySimHub.xaml.cs).
 

@@ -182,7 +182,7 @@ Driving Patterns uses the **Period** selected at the top of the Affinity tab. Se
 - **This month** compares month-to-date with the same portion of last month, capped at the end of that month. **Last month** compares two complete calendar months.
 - **This year** compares year-to-date with the equivalent period last year.
 
-**Game share** follows the explorer's **Rank by** setting for the pattern range. **Track share** shows the distance donut for the top three tracks plus Other. Weekday bars show the percentage of driving time on each day, with exact durations on hover, the weekend share, and the busiest day.
+**Game share** follows the explorer's **Rank by** setting for the pattern range. **Track share** shows the distance donut for the top three tracks plus Other. Both views reserve the same height so switching between them keeps the charts and observations in place. Weekday bars show the percentage of driving time on each day, with exact durations on hover, the weekend share, and the busiest day.
 
 Up to three observations describe driving habits or changes. The distance, completed-session count, and typical session duration (median) comparison cards each include an eight-bucket sparkline for the selected range.
 

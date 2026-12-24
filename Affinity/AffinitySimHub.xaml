@@ -314,17 +314,18 @@
                                                     </UniformGrid>
                                                 </Border>
                                             </Border>
+                                            <!-- Measure both views so switching modes keeps the taller layout. -->
                                             <Grid Margin="14,8,14,12">
-                                                <StackPanel x:Name="GameSharePanel" Visibility="{Binding IsChecked, ElementName=GameShareMode, Converter={StaticResource VisibleIf}}">
+                                                <StackPanel x:Name="GameSharePanel">
                                                     <TextBlock x:Name="ShareMetric" Style="{StaticResource Caption}" Text="Distance by game" />
                                                     <ItemsControl x:Name="GameShares" ItemsSource="{Binding DistanceShares}" ItemTemplate="{StaticResource ShareRow}" />
                                                 </StackPanel>
-                                                <StackPanel x:Name="TrackSharePanel" Visibility="{Binding IsChecked, ElementName=TrackShareMode, Converter={StaticResource VisibleIf}}">
-                                                    <TextBlock Text="Where your distance went" Style="{StaticResource Caption}" />
-                                                    <WrapPanel HorizontalAlignment="Center">
-                                                        <local:AffinityDonutChart Width="180" Height="180" Margin="0,0,14,8"
+                                                <DockPanel x:Name="TrackSharePanel" Visibility="Hidden">
+                                                    <TextBlock DockPanel.Dock="Top" Text="Where your distance went" Style="{StaticResource Caption}" />
+                                                    <WrapPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                        <local:AffinityDonutChart Width="240" Height="240" Margin="0,0,14,8"
                                                                                   ItemsSource="{Binding TrackShares}" />
-                                                        <ItemsControl Width="210" Margin="0,4,0,0" AlternationCount="5" ItemsSource="{Binding TrackShares}">
+                                                        <ItemsControl Width="210" VerticalAlignment="Center" Margin="0,4,0,0" AlternationCount="5" ItemsSource="{Binding TrackShares}">
                                                             <ItemsControl.ItemContainerStyle>
                                                                 <Style TargetType="ContentPresenter">
                                                                     <Setter Property="Tag" Value="#2CB7F0" />
@@ -365,7 +366,7 @@
                                                             </ItemsControl.ItemTemplate>
                                                         </ItemsControl>
                                                     </WrapPanel>
-                                                </StackPanel>
+                                                </DockPanel>
                                             </Grid>
                                         </DockPanel>
                                     </Border>
@@ -524,6 +525,10 @@
                         </Border>
                     </StackPanel>
                     <DataTemplate.Triggers>
+                        <Trigger SourceName="TrackShareMode" Property="IsChecked" Value="True">
+                            <Setter TargetName="GameSharePanel" Property="Visibility" Value="Hidden" />
+                            <Setter TargetName="TrackSharePanel" Property="Visibility" Value="Visible" />
+                        </Trigger>
                         <DataTrigger Binding="{Binding PeriodKey}" Value="AllTime">
                             <Setter TargetName="TrendHeading" Property="Text" Value="All-time session trends" />
                             <Setter TargetName="DistanceChange" Property="Visibility" Value="Collapsed" />

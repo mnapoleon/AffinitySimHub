@@ -6,12 +6,12 @@ using System.Windows.Controls;
 
 namespace Affinity
 {
-    // Bound the two scrolling lists even when the outer settings viewer measures with infinite height.
+    // Leave room for the all-time rankings and scrollable explorer when the host is short.
     public sealed class GameTabHeightConverter : IMultiValueConverter
     {
         public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture) =>
             values[0] is AffinityGamesTab && values[1] is double height
-                ? Math.Max(620, height)
+                ? Math.Max(770, height)
                 : double.PositiveInfinity;
 
         public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture) =>

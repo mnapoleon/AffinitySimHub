@@ -31,6 +31,7 @@ The current SimHub UI includes:
 - Driving Patterns with observations, charts, and previous-period comparisons
 - one Period selector for the Affinity game explorer and Driving Patterns
 - a Games tab with a game dropdown beside the logo and all-time totals
+- the selected game's top three tracks and cars by all-time distance
 - a track and car explorer for the selected game
 - per-game period, sort, and top-count filters with a clear action
 
@@ -339,7 +340,11 @@ The plugin has three tabs. **Affinity** shows the overview.
 
 Open **Games** and choose a game from the dropdown in the **All time** banner. The list includes games with recorded history. If two histories share a display name, the dropdown includes their telemetry names to tell them apart.
 
-The banner shows the selected game's all-time totals. Use **Tracks** or **Cars** to explore that game. Switching games, visiting another tab, or refreshing the data keeps each game's search, selection, period, sort order, and result limit during the session. If the selected game disappears, Affinity selects the first available game.
+Below the totals, **Top 3 tracks** and **Top 3 cars** rank the selected game's tracks and cars by all-time distance. Each row shows distance and driving time. The bar under each name shows how much of the game's all-time distance you drove on that track or in that car. Hover anywhere on a row to see the full name and percentage. The total includes entries outside the top three. If you've driven fewer than three tracks or cars, the banner shows the entries available.
+
+Use **Tracks** or **Cars** to explore that game. Period, ranking, search, and result limits only affect the explorer below the banner. Switching games, visiting another tab, or refreshing the data keeps each game's filters and selection during the session. If the selected game disappears, Affinity selects the first available game.
+
+Select a track to see each car's share of the distance or driving time on that track. Select a car to see each track's share of that car's distance or driving time. The bars and percentages follow **Rank by** and use the selected period's full total, including rows hidden by **Top 5** or **Top 10**. **Recently driven** shows dates in place of the bars and percentages.
 
 The Settings tab shows the plugin version and database path in the header. Choose **Kilometers** or **Miles** to refresh the distance displays immediately. Turn on **Log telemetry** to select games in the per-game logging panel. Turning logging off preserves those selections.
 

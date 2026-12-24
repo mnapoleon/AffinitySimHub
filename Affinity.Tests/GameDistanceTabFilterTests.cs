@@ -211,6 +211,50 @@ namespace Affinity.Tests
         }
 
         [TestMethod]
+        public void AllTimeLeaders_AggregateDistanceAndIgnoreExplorerFilters()
+        {
+            var tab = BuildSnapshot().GameTabs.Single();
+            tab.SelectedSortModeKey = GameDistanceTab.SortByRecentlyDriven;
+            tab.SelectedResultLimitKey = GameDistanceTab.ResultLimitTop5;
+            tab.BrowseCars = true;
+            tab.ExplorerSearch = "Porsche";
+            tab.SelectedTimePeriodFilterKey = GameDistanceTab.TimePeriodLast7Days;
+            tab.SetTimePeriodSummaries(tab.RawSummaries.Where(row => row.CarModel == "Porsche 911 GT3 R"));
+            Assert.AreEqual("Porsche 911 GT3 R", tab.Explorer.Items.Single().Name);
+
+            var tracks = tab.AllTimeTopTracks;
+            var cars = tab.AllTimeTopCars;
+            CollectionAssert.AreEqual(new[] { "spa", "Monza GP", "nurburgring" }, tracks.Select(t => t.DisplayName).ToArray());
+            CollectionAssert.AreEqual(new[] { "Ferrari 488 GT3", "BMW M3 GT2", "Porsche 911 GT3 R" }, cars.Select(c => c.Name).ToArray());
+            Assert.AreEqual(7d, tracks[1].DistanceDisplay);
+            Assert.AreEqual("00:14:00", tracks[1].UsedTimeDisplay);
+            Assert.AreEqual(0.7, tracks[1].BarFraction, 1e-6);
+            Assert.AreEqual(12d, cars[0].DistanceDisplay);
+            Assert.AreEqual("00:24:00", cars[0].UsedTimeDisplay);
+            Assert.AreEqual(1d, cars[0].BarFraction);
+        }
+
+        [TestMethod]
+        public void AllTimeLeaders_LimitEachListToThreeAndKeepLayoutsAndDisplayUnits()
+        {
+            var rows = Enumerable.Range(1, 5).Select(i => new DistanceSummary
+            {
+                GameName = "iRacing", TrackNameWithConfig = "spa-" + i, TrackDisplayName = "Spa - Layout " + i,
+                CarModel = "car_" + i, CarDisplayName = "Car " + i,
+                TotalDistanceKm = i * 1.609344, TotalDistanceMiles = i, UsedTime = 600 - i * 60
+            });
+            var tab = AffinitySummaryBuilder.BuildSnapshot(rows, true, null).GameTabs.Single();
+            tab.SelectedSortModeKey = GameDistanceTab.SortByTimeDriven;
+            var tracks = tab.AllTimeTopTracks;
+            var cars = tab.AllTimeTopCars;
+            CollectionAssert.AreEqual(new[] { 1, 2, 3 }, tracks.Select(t => t.Rank).ToArray());
+            CollectionAssert.AreEqual(new[] { "Car 5", "Car 4", "Car 3" }, cars.Select(c => c.DisplayName).ToArray());
+            Assert.AreEqual("Spa · Layout 5", tracks[0].DisplayName);
+            Assert.AreEqual(5d, tracks[0].DistanceDisplay);
+            Assert.AreEqual(3d, cars[2].DistanceDisplay);
+        }
+
+        [TestMethod]
         public void Explorer_ModeSearchAndReset()
         {
             var tab = BuildSnapshot().GameTabs.Single();

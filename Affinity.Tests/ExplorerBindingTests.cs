@@ -82,6 +82,73 @@ namespace Affinity.Tests
         }
 
         [TestMethod]
+        public void Games_BannerShowsLifetimeLeadersThroughEmptyPeriodsAndGameChanges()
+        {
+            RunOnSta(() =>
+            {
+                var plugin = new AffinityPlugin();
+                plugin.SelectedTopLevelTab = plugin.TopLevelTabs[1];
+                using (var host = new HwndSource(new HwndSourceParameters("Game rankings", 720, 620) { WindowStyle = 0 }))
+                {
+                    var view = plugin.GetWPFSettingsControl(null);
+                    host.RootVisual = view;
+                    void Refresh(double spaKm)
+                    {
+                        var snapshot = AffinitySummaryBuilder.BuildSnapshot(new[]
+                        {
+                            new DistanceSummary { GameName = "Assetto Corsa", TrackNameWithConfig = "Spa",
+                                CarModel = "BMW", TotalDistanceKm = spaKm, UsedTime = 600 },
+                            new DistanceSummary { GameName = "Assetto Corsa", TrackNameWithConfig = "Monza",
+                                CarModel = "Ferrari", TotalDistanceKm = 8, UsedTime = 900 },
+                            new DistanceSummary { GameName = "Assetto Corsa", TrackNameWithConfig = "Nürburgring Nordschleife - Tourist",
+                                CarModel = "Porsche 911 GT3 RS", TotalDistanceKm = 4, UsedTime = 180 },
+                            new DistanceSummary { GameName = "Assetto Corsa", TrackNameWithConfig = "Imola",
+                                CarModel = "Lotus", TotalDistanceKm = 2, UsedTime = 100 },
+                            new DistanceSummary { GameName = "iRacing", TrackNameWithConfig = "Daytona",
+                                CarModel = "Mazda", TotalDistanceKm = 4, UsedTime = 120 }
+                        }, false, null);
+                        AffinityOverviewSummaryTests.InvokeApplySummarySnapshot(plugin, snapshot, null);
+                        view.UpdateLayout();
+                        view.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                    }
+                    string[] Labels(string panel)
+                    {
+                        var list = Descendants<ItemsControl>(view).SingleOrDefault(c => c.Name == panel);
+                        Assert.IsNotNull(list, panel);
+                        return Descendants<TextBlock>(list).Where(t => t.Name == "LeaderName" && t.IsVisible)
+                            .Select(t => t.Text).ToArray();
+                    }
+
+                    Refresh(10);
+                    var related = Descendants<ItemsControl>(view).Single(c =>
+                        ReferenceEquals(c.ItemsSource, plugin.SelectedGameTab.Explorer.Related));
+                    var viewport = (ScrollViewer)related.Parent;
+                    Assert.IsTrue(viewport.ActualHeight >= related.DesiredSize.Height,
+                        $"The first related car should fit below the banner ({viewport.ActualHeight} available for {related.DesiredSize.Height}).");
+                    CollectionAssert.AreEqual(new[] { "Spa", "Monza", "Nürburgring Nordschleife - Tourist" }, Labels("AllTimeTracks"));
+                    var period = Descendants<ComboBox>(view).Single(c =>
+                        ReferenceEquals(c.ItemsSource, plugin.SelectedGameTab.TimePeriodFilterOptions));
+                    period.SelectedIndex = 3;
+                    view.UpdateLayout();
+                    Assert.IsNull(plugin.SelectedGameTab.Explorer.Selected);
+                    CollectionAssert.AreEqual(new[] { "BMW", "Ferrari", "Porsche 911 GT3 RS" }, Labels("AllTimeCars"));
+                    Refresh(5);
+                    CollectionAssert.AreEqual(new[] { "Monza", "Spa", "Nürburgring Nordschleife - Tourist" }, Labels("AllTimeTracks"));
+                    CollectionAssert.AreEqual(new[] { "Ferrari", "BMW", "Porsche 911 GT3 RS" }, Labels("AllTimeCars"));
+                    Assert.IsTrue(Descendants<TextBlock>(view).Any(t => t.Name == "LeaderTime" && t.Text == "00:15:00"));
+                    var distance = Descendants<TextBlock>(view).First(t => t.Name == "LeaderDistance");
+                    var text = new System.Windows.Documents.TextRange(distance.ContentStart, distance.ContentEnd);
+                    Assert.IsTrue(text.Text.Contains("km"), text.Text);
+
+                    Descendants<ComboBox>(view).Single(c => c.Name == "GamePicker").SelectedIndex = 1;
+                    view.UpdateLayout();
+                    CollectionAssert.AreEqual(new[] { "Daytona" }, Labels("AllTimeTracks"));
+                    CollectionAssert.AreEqual(new[] { "Mazda" }, Labels("AllTimeCars"));
+                }
+            });
+        }
+
+        [TestMethod]
         public void Explorer_BoundsLongListsAndResetsAnEmptyPeriod()
         {
             RunOnSta(VerifyExplorerBindings);

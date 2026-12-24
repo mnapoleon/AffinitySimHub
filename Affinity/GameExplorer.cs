@@ -9,6 +9,7 @@ namespace Affinity
         public string Key { get; internal set; }
         public string Name { get; internal set; }
         public string Layout { get; internal set; }
+        public string DisplayName => string.IsNullOrWhiteSpace(Layout) ? Name : $"{Name} · {Layout}";
         public string LastDrivenDisplay { get; internal set; }
         public string UsedTimeDisplay { get; internal set; }
         public double DistanceDisplay { get; internal set; }
@@ -34,6 +35,17 @@ namespace Affinity
 
     internal static class GameExplorerBuilder
     {
+        internal static IReadOnlyList<GameExplorerRow> AllTimeTopThree(GameDistanceTab tab, bool cars)
+        {
+            // The lifetime summaries are already ordered by distance, independently of explorer filters.
+            var rows = (cars ? Cars(tab.CarSummaries, DateTime.Today) : Tracks(tab.TrackSummaries, DateTime.Today))
+                .Take(3).ToArray();
+            if (rows.Length > 0 && rows[0].DistanceDisplay > 0)
+                foreach (var row in rows)
+                    row.BarFraction = row.DistanceDisplay / rows[0].DistanceDisplay;
+            return rows;
+        }
+
         internal static GameExplorerView Build(GameDistanceTab tab, bool browseCars, string preferredKey, DateTime localToday)
         {
             var period = tab.GetActiveTimePeriodRows();

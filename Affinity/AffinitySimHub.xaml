@@ -567,6 +567,62 @@
 
                 <DataTemplate DataType="{x:Type local:GameDistanceTab}">
                     <DataTemplate.Resources>
+                        <DataTemplate x:Key="LeaderRow">
+                            <Grid Height="34">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="24" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" SharedSizeGroup="LeaderDistance" />
+                                    <ColumnDefinition Width="Auto" SharedSizeGroup="LeaderTime" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding Rank}" FontWeight="SemiBold" VerticalAlignment="Center"
+                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock x:Name="LeaderName" Text="{Binding DisplayName}" ToolTip="{Binding DisplayName}"
+                                               TextTrimming="CharacterEllipsis" Foreground="#F2F4F6" />
+                                    <Border Height="3" Margin="0,4,0,0" Background="#48515A" CornerRadius="1.5">
+                                        <Border CornerRadius="1.5" Background="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ItemsControl}}">
+                                            <Border.RenderTransform>
+                                                <ScaleTransform ScaleX="{Binding BarFraction}" />
+                                            </Border.RenderTransform>
+                                        </Border>
+                                    </Border>
+                                </StackPanel>
+                                <TextBlock x:Name="LeaderDistance" Grid.Column="2" TextAlignment="Right" Margin="12,0,0,0"
+                                           VerticalAlignment="Center" Foreground="#F2F4F6" FontWeight="SemiBold">
+                                    <Run Text="{Binding DistanceDisplay, Mode=OneWay, StringFormat=N2}" />
+                                    <Run Text="{Binding DataContext.DistanceUnitLabel, ElementName=Root, Mode=OneWay}" />
+                                </TextBlock>
+                                <TextBlock x:Name="LeaderTime" Grid.Column="3" Margin="12,0,0,0" TextAlignment="Right"
+                                           Text="{Binding UsedTimeDisplay}" Style="{StaticResource Caption}" />
+                            </Grid>
+                        </DataTemplate>
+                        <Style x:Key="LeaderList" TargetType="HeaderedItemsControl">
+                            <Setter Property="FontSize" Value="13" />
+                            <Setter Property="ItemTemplate" Value="{StaticResource LeaderRow}" />
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="HeaderedItemsControl">
+                                        <StackPanel>
+                                            <Grid Margin="0,0,0,4">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" SharedSizeGroup="LeaderDistance" />
+                                                    <ColumnDefinition Width="Auto" SharedSizeGroup="LeaderTime" />
+                                                </Grid.ColumnDefinitions>
+                                                <ContentPresenter ContentSource="Header" TextElement.FontSize="14"
+                                                                  TextElement.FontWeight="SemiBold" TextElement.Foreground="{TemplateBinding Foreground}" />
+                                                <TextBlock Grid.Column="1" Text="Distance" TextAlignment="Right" Margin="12,0,0,0"
+                                                           Style="{StaticResource Caption}" FontSize="12" />
+                                                <TextBlock Grid.Column="2" Text="Time driven" TextAlignment="Right" Margin="12,0,0,0"
+                                                           Style="{StaticResource Caption}" FontSize="12" />
+                                            </Grid>
+                                            <ItemsPresenter />
+                                        </StackPanel>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
                         <DataTemplate x:Key="EntryName">
                             <StackPanel>
                                 <TextBlock Text="{Binding Name}" TextWrapping="Wrap" FontWeight="SemiBold" />
@@ -598,6 +654,10 @@
 
                         <Border Grid.ColumnSpan="3" Style="{StaticResource TabBanner}">
                             <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="3.8*" />
                                     <ColumnDefinition Width="2.4*" />
@@ -654,6 +714,37 @@
                                         <TextBlock Text="Cars" Style="{StaticResource Caption}" />
                                         <TextBlock Text="{Binding CarSummaries.Count}" Style="{StaticResource Value}" />
                                     </StackPanel>
+                                </Border>
+                                <Border Grid.Row="1" Grid.ColumnSpan="5" Margin="0,14,0,0" BorderBrush="#48515A"
+                                        BorderThickness="0,1,0,0" Padding="0,12,0,0" Grid.IsSharedSizeScope="True">
+                                    <UniformGrid Columns="2">
+                                        <HeaderedItemsControl x:Name="AllTimeTracks" ItemsSource="{Binding AllTimeTopTracks}"
+                                                              Style="{StaticResource LeaderList}" Foreground="{StaticResource TrackAccent}"
+                                                              Margin="0,0,16,0" AutomationProperties.Name="All-time top tracks by distance">
+                                            <HeaderedItemsControl.Header>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Path Width="15" Height="15" Margin="0,0,7,0" Stretch="Uniform"
+                                                          Stroke="{StaticResource TrackAccent}" StrokeThickness="1.5"
+                                                          Data="M3,21 V3 M3,4 C9,-1 14,9 21,3 V14 C14,20 9,10 3,15" />
+                                                    <TextBlock Text="Top 3 tracks" />
+                                                </StackPanel>
+                                            </HeaderedItemsControl.Header>
+                                        </HeaderedItemsControl>
+                                        <Border BorderBrush="#48515A" BorderThickness="1,0,0,0" Padding="15,0,0,0">
+                                            <HeaderedItemsControl x:Name="AllTimeCars" ItemsSource="{Binding AllTimeTopCars}"
+                                                                  Style="{StaticResource LeaderList}" Foreground="{StaticResource CarAccent}"
+                                                                  AutomationProperties.Name="All-time top cars by distance">
+                                                <HeaderedItemsControl.Header>
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <Path Width="17" Height="15" Margin="0,0,7,0" Stretch="Uniform"
+                                                              Stroke="{StaticResource CarAccent}" StrokeThickness="1.5" StrokeLineJoin="Round"
+                                                              Data="M2,13 L4,10 6,5 18,5 20,10 22,13 V18 H19 V16 H5 V18 H2 Z M4,10 H20 M5,13 H7 M17,13 H19" />
+                                                        <TextBlock Text="Top 3 cars" />
+                                                    </StackPanel>
+                                                </HeaderedItemsControl.Header>
+                                            </HeaderedItemsControl>
+                                        </Border>
+                                    </UniformGrid>
                                 </Border>
                             </Grid>
                         </Border>

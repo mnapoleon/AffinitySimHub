@@ -489,6 +489,10 @@ namespace Affinity
 
         public List<CarDistanceSummary> CarSummaries { get; set; } = new List<CarDistanceSummary>();
 
+        public IReadOnlyList<GameExplorerRow> AllTimeTopTracks => GameExplorerBuilder.AllTimeTopThree(this, cars: false);
+
+        public IReadOnlyList<GameExplorerRow> AllTimeTopCars => GameExplorerBuilder.AllTimeTopThree(this, cars: true);
+
         public List<DistanceSummary> RawSummaries { get; set; } = new List<DistanceSummary>();
 
         public List<TrackDistanceSummary> VisibleTrackSummaries

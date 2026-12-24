@@ -40,9 +40,9 @@ namespace Affinity
             // The lifetime summaries are already ordered by distance, independently of explorer filters.
             var rows = (cars ? Cars(tab.CarSummaries, DateTime.Today) : Tracks(tab.TrackSummaries, DateTime.Today))
                 .Take(3).ToArray();
-            if (rows.Length > 0 && rows[0].DistanceDisplay > 0)
+            if (tab.TotalDistanceDisplay > 0)
                 foreach (var row in rows)
-                    row.BarFraction = row.DistanceDisplay / rows[0].DistanceDisplay;
+                    row.BarFraction = Math.Min(1, row.DistanceDisplay / tab.TotalDistanceDisplay);
             return rows;
         }
 

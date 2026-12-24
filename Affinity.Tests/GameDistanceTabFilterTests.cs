@@ -228,10 +228,10 @@ namespace Affinity.Tests
             CollectionAssert.AreEqual(new[] { "Ferrari 488 GT3", "BMW M3 GT2", "Porsche 911 GT3 R" }, cars.Select(c => c.Name).ToArray());
             Assert.AreEqual(7d, tracks[1].DistanceDisplay);
             Assert.AreEqual("00:14:00", tracks[1].UsedTimeDisplay);
-            Assert.AreEqual(0.7, tracks[1].BarFraction, 1e-6);
+            Assert.AreEqual(7d / 18, tracks[1].BarFraction, 1e-6);
             Assert.AreEqual(12d, cars[0].DistanceDisplay);
             Assert.AreEqual("00:24:00", cars[0].UsedTimeDisplay);
-            Assert.AreEqual(1d, cars[0].BarFraction);
+            Assert.AreEqual(12d / 18, cars[0].BarFraction, 1e-6);
         }
 
         [TestMethod]
@@ -252,6 +252,18 @@ namespace Affinity.Tests
             Assert.AreEqual("Spa · Layout 5", tracks[0].DisplayName);
             Assert.AreEqual(5d, tracks[0].DistanceDisplay);
             Assert.AreEqual(3d, cars[2].DistanceDisplay);
+            // All five entries contribute to the 15-mile total, including the two outside the banner.
+            Assert.AreEqual(5d / 15, tracks[0].BarFraction, 1e-6);
+            Assert.AreEqual(3d / 15, cars[2].BarFraction, 1e-6);
+        }
+
+        [TestMethod]
+        public void AllTimeLeaders_ZeroGameDistanceLeavesBothBarsEmpty()
+        {
+            var row = new DistanceSummary { GameName = "iRacing", CarModel = "Mazda", TrackNameWithConfig = "Spa", UsedTime = 10 };
+            var tab = AffinitySummaryBuilder.BuildSnapshot(new[] { row }, false, null).GameTabs.Single();
+            Assert.AreEqual(0d, tab.AllTimeTopTracks.Single().BarFraction);
+            Assert.AreEqual(0d, tab.AllTimeTopCars.Single().BarFraction);
         }
 
         [TestMethod]

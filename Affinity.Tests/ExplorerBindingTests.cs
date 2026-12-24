@@ -111,11 +111,11 @@ namespace Affinity.Tests
                         view.UpdateLayout();
                         view.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
                     }
-                    string[] Labels(string panel)
+                    string[] Labels(string panel, string field = "LeaderName")
                     {
                         var list = Descendants<ItemsControl>(view).SingleOrDefault(c => c.Name == panel);
                         Assert.IsNotNull(list, panel);
-                        return Descendants<TextBlock>(list).Where(t => t.Name == "LeaderName" && t.IsVisible)
+                        return Descendants<TextBlock>(list).Where(t => t.Name == field && t.IsVisible)
                             .Select(t => t.Text).ToArray();
                     }
 
@@ -132,7 +132,9 @@ namespace Affinity.Tests
                     view.UpdateLayout();
                     Assert.IsNull(plugin.SelectedGameTab.Explorer.Selected);
                     CollectionAssert.AreEqual(new[] { "BMW", "Ferrari", "Porsche 911 GT3 RS" }, Labels("AllTimeCars"));
+                    CollectionAssert.AreEqual(new[] { "41.7%", "33.3%", "16.7%" }, Labels("AllTimeCars", "LeaderShare"));
                     Refresh(5);
+                    CollectionAssert.AreEqual(new[] { "42.1%", "26.3%", "21.1%" }, Labels("AllTimeTracks", "LeaderShare"));
                     CollectionAssert.AreEqual(new[] { "Monza", "Spa", "Nürburgring Nordschleife - Tourist" }, Labels("AllTimeTracks"));
                     CollectionAssert.AreEqual(new[] { "Ferrari", "BMW", "Porsche 911 GT3 RS" }, Labels("AllTimeCars"));
                     Assert.IsTrue(Descendants<TextBlock>(view).Any(t => t.Name == "LeaderTime" && t.Text == "00:15:00"));
@@ -144,6 +146,7 @@ namespace Affinity.Tests
                     view.UpdateLayout();
                     CollectionAssert.AreEqual(new[] { "Daytona" }, Labels("AllTimeTracks"));
                     CollectionAssert.AreEqual(new[] { "Mazda" }, Labels("AllTimeCars"));
+                    Assert.AreEqual("100.0%", Labels("AllTimeCars", "LeaderShare").Single());
                 }
             });
         }

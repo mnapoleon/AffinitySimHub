@@ -572,6 +572,7 @@
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="24" />
                                     <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" SharedSizeGroup="LeaderShare" />
                                     <ColumnDefinition Width="Auto" SharedSizeGroup="LeaderDistance" />
                                     <ColumnDefinition Width="Auto" SharedSizeGroup="LeaderTime" />
                                 </Grid.ColumnDefinitions>
@@ -588,12 +589,15 @@
                                         </Border>
                                     </Border>
                                 </StackPanel>
-                                <TextBlock x:Name="LeaderDistance" Grid.Column="2" TextAlignment="Right" Margin="12,0,0,0"
+                                <TextBlock x:Name="LeaderShare" Grid.Column="2" TextAlignment="Right" Margin="8,0,0,0"
+                                           VerticalAlignment="Center" Text="{Binding BarFraction, StringFormat={}{0:0.0%}}"
+                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
+                                <TextBlock x:Name="LeaderDistance" Grid.Column="3" TextAlignment="Right" Margin="8,0,0,0"
                                            VerticalAlignment="Center" Foreground="#F2F4F6" FontWeight="SemiBold">
                                     <Run Text="{Binding DistanceDisplay, Mode=OneWay, StringFormat=N2}" />
                                     <Run Text="{Binding DataContext.DistanceUnitLabel, ElementName=Root, Mode=OneWay}" />
                                 </TextBlock>
-                                <TextBlock x:Name="LeaderTime" Grid.Column="3" Margin="12,0,0,0" TextAlignment="Right"
+                                <TextBlock x:Name="LeaderTime" Grid.Column="4" Margin="8,0,0,0" TextAlignment="Right"
                                            Text="{Binding UsedTimeDisplay}" Style="{StaticResource Caption}" />
                             </Grid>
                         </DataTemplate>
@@ -607,14 +611,18 @@
                                             <Grid Margin="0,0,0,4">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" SharedSizeGroup="LeaderShare" />
                                                     <ColumnDefinition Width="Auto" SharedSizeGroup="LeaderDistance" />
                                                     <ColumnDefinition Width="Auto" SharedSizeGroup="LeaderTime" />
                                                 </Grid.ColumnDefinitions>
                                                 <ContentPresenter ContentSource="Header" TextElement.FontSize="14"
                                                                   TextElement.FontWeight="SemiBold" TextElement.Foreground="{TemplateBinding Foreground}" />
-                                                <TextBlock Grid.Column="1" Text="Distance" TextAlignment="Right" Margin="12,0,0,0"
+                                                <TextBlock Grid.Column="1" Text="Share" TextAlignment="Right" Margin="8,0,0,0"
+                                                           ToolTip="Share of this game's all-time distance"
                                                            Style="{StaticResource Caption}" FontSize="12" />
-                                                <TextBlock Grid.Column="2" Text="Time driven" TextAlignment="Right" Margin="12,0,0,0"
+                                                <TextBlock Grid.Column="2" Text="Distance" TextAlignment="Right" Margin="8,0,0,0"
+                                                           Style="{StaticResource Caption}" FontSize="12" />
+                                                <TextBlock Grid.Column="3" Text="Time driven" TextAlignment="Right" Margin="8,0,0,0"
                                                            Style="{StaticResource Caption}" FontSize="12" />
                                             </Grid>
                                             <ItemsPresenter />

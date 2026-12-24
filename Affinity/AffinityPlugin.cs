@@ -121,7 +121,6 @@ namespace Affinity
         private double _sessionLapCounterDistanceBaselineMeters;
         private double _profileCounterLastMeters = -1.0;
         private double _profileCounterSessionMeters;
-        private ImageSource _pictureIcon;
         private string _settingsPath = string.Empty;
         private string _databasePath = string.Empty;
         private string _legacyDatabasePath = string.Empty;
@@ -189,7 +188,7 @@ namespace Affinity
 
         public AffinitySettings Settings { get; private set; } = new AffinitySettings();
 
-        public ImageSource PictureIcon => _pictureIcon ?? (_pictureIcon = CreatePictureIcon());
+        public ImageSource PictureIcon => AffinityPalette.GetMark(UseClassicTheme);
 
         public string LeftMenuTitle => "Affinity";
 
@@ -212,6 +211,25 @@ namespace Affinity
         {
             get => !DisplayInMiles;
             set => DisplayInMiles = !value;
+        }
+
+        public bool UseClassicTheme
+        {
+            get => Settings.UseClassicTheme;
+            set
+            {
+                if (Settings.UseClassicTheme == value)
+                    return;
+
+                Settings.UseClassicTheme = value;
+                NotifyThemeChanged();
+            }
+        }
+
+        private void NotifyThemeChanged()
+        {
+            OnPropertyChanged(nameof(UseClassicTheme));
+            OnPropertyChanged(nameof(PictureIcon));
         }
 
         public bool IsDebugLoggingEnabled
@@ -582,6 +600,7 @@ namespace Affinity
             InitializeStoragePaths(pluginManager);
             _acTrackMapPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ac_track_id_map.json");
             Settings = LoadSettings();
+            NotifyThemeChanged();
             EnsureDefaultGameDebugLoggingSettings();
             _assettoCorsaTrackMap = LoadAssettoCorsaTrackMap();
             _trackDisplayContext = new AffinityTrackDisplayContext(_assettoCorsaTrackMap);
@@ -1357,6 +1376,7 @@ namespace Affinity
             SaveSettings();
             RefreshGameDebugLoggingOptions();
             OnPropertyChanged(nameof(Settings));
+            NotifyThemeChanged();
             OnPropertyChanged(nameof(IsDebugLoggingEnabled));
             RefreshDistanceSummaries();
             NotifyDistanceDisplayChanged();
@@ -2815,17 +2835,6 @@ namespace Affinity
             }
 
             Application.Current.Dispatcher.BeginInvoke(action);
-        }
-
-        private static ImageSource CreatePictureIcon()
-        {
-            BitmapImage image = new BitmapImage();
-            image.BeginInit();
-            image.UriSource = new Uri("pack://application:,,,/Affinity;component/assets/affinity-icon-24.png", UriKind.Absolute);
-            image.CacheOption = BitmapCacheOption.OnLoad;
-            image.EndInit();
-            image.Freeze();
-            return image;
         }
 
         private static ImageSource LoadBitmapFromPath(string path)

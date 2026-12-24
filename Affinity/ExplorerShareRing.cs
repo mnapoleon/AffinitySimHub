@@ -18,7 +18,17 @@ namespace Affinity
 
         public static readonly DependencyProperty StrokeProperty = DependencyProperty.Register(
             nameof(Stroke), typeof(Brush), typeof(ExplorerShareRing),
-            new FrameworkPropertyMetadata(Brushes.DeepSkyBlue, FrameworkPropertyMetadataOptions.AffectsRender));
+            new FrameworkPropertyMetadata(AffinityPalette.Lime, FrameworkPropertyMetadataOptions.AffectsRender));
+
+        public static readonly DependencyProperty RingBackgroundProperty = DependencyProperty.Register(
+            nameof(RingBackground), typeof(Brush), typeof(ExplorerShareRing),
+            new FrameworkPropertyMetadata(Brushes.DimGray, FrameworkPropertyMetadataOptions.AffectsRender));
+
+        public Brush RingBackground
+        {
+            get => (Brush)GetValue(RingBackgroundProperty);
+            set => SetValue(RingBackgroundProperty, value);
+        }
 
         public double? SharePercent
         {
@@ -44,7 +54,7 @@ namespace Affinity
                 return;
 
             var center = new Point(ActualWidth / 2, ActualHeight / 2);
-            context.DrawEllipse(null, new Pen(new SolidColorBrush(Color.FromRgb(68, 75, 81)), thickness),
+            context.DrawEllipse(null, new Pen(RingBackground, thickness),
                 center, radius, radius);
             double sweep = ExplorerRingGeometry.SweepDegrees(SharePercent);
             if (sweep > 0)

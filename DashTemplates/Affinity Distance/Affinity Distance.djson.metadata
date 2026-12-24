@@ -1,0 +1,45 @@
+{
+  "SettingsBuilder": {
+    "Settings": [
+      {
+        "Options": [
+          {
+            "Key": "km",
+            "Label": "Kilometers"
+          },
+          {
+            "Key": "mi",
+            "Label": "Miles"
+          }
+        ],
+        "PropertyName": "Units",
+        "DefaultValue": "km",
+        "TypeName": "ComboboxEntry",
+        "Label": "Distance units",
+        "Id": "8f53139a-14aa-4945-93a5-75d2dbe63379"
+      }
+    ],
+    "IsEditMode": false
+  },
+  "ScreenCount": 1,
+  "InGameScreensIndexs": [
+    0
+  ],
+  "IdleScreensIndexs": [
+    0
+  ],
+  "MainPreviewIndex": 0,
+  "IsOverlay": true,
+  "OverlaySizeWarning": false,
+  "MetadataVersion": 2,
+  "EnableOnDashboardMessaging": false,
+  "PitScreensIndexs": [],
+  "PreferredTouchMode": 0,
+  "SimHubVersion": "9.13.14",
+  "Title": "Affinity Distance",
+  "Description": "All-time distances for the current car and track combination, car across tracks, and track across cars. Requires the Affinity plugin.",
+  "Author": "Affinity",
+  "Width": 448,
+  "Height": 216,
+  "DashboardVersion": "1.0.0"
+}

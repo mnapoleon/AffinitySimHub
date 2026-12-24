@@ -137,57 +137,11 @@ jobs:
         shell: pwsh
         run: |
           $betaLabel = '${{ steps.version.outputs.beta_label }}'
-          $buildOutput = '.\Affinity\bin\Release\net48'
-          $artifactDir = Join-Path $env:RUNNER_TEMP 'affinity-beta'
-          $stageDir = Join-Path $artifactDir 'payload'
           $assetName = "Affinity-$betaLabel.zip"
-          $assetPath = Join-Path $artifactDir $assetName
+          $assetPath = Join-Path $env:RUNNER_TEMP $assetName
           $hashName = "$assetName.sha256"
-          $hashPath = Join-Path $artifactDir $hashName
-
-          $requiredFiles = @(
-            'Affinity.dll'
-            'System.Data.SQLite.dll'
-            'x64\SQLite.Interop.dll'
-            'x86\SQLite.Interop.dll'
-            'PluginsData\Affinity\sqlite-native\x64\SQLite.Interop.dll'
-            'PluginsData\Affinity\sqlite-native\x86\SQLite.Interop.dll'
-          )
-
-          foreach ($requiredFile in $requiredFiles) {
-            $requiredPath = Join-Path $buildOutput $requiredFile
-            if (-not (Test-Path -LiteralPath $requiredPath)) {
-              throw "Release output is missing required archive file: $requiredPath"
-            }
-          }
-
-          Remove-Item -LiteralPath $artifactDir -Recurse -Force -ErrorAction SilentlyContinue
-          New-Item -ItemType Directory -Path $stageDir -Force | Out-Null
-
-          foreach ($requiredFile in $requiredFiles) {
-            $sourcePath = Join-Path $buildOutput $requiredFile
-            $destinationPath = Join-Path $stageDir $requiredFile
-            $destinationDir = Split-Path -Path $destinationPath -Parent
-
-            if (-not (Test-Path -LiteralPath $destinationDir)) {
-              New-Item -ItemType Directory -Path $destinationDir -Force | Out-Null
-            }
-
-            Copy-Item -LiteralPath $sourcePath -Destination $destinationPath -Force
-          }
-
-          Compress-Archive -Path (Join-Path $stageDir '*') -DestinationPath $assetPath -Force
-
-          if (-not (Test-Path -LiteralPath $assetPath)) {
-            throw "Beta archive was not created at $assetPath"
-          }
-
-          $hash = (Get-FileHash -LiteralPath $assetPath -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  $assetName" | Set-Content -Path $hashPath -Encoding ascii
-
-          if (-not (Test-Path -LiteralPath $hashPath)) {
-            throw "Beta checksum file was not created at $hashPath"
-          }
+          $hashPath = "$assetPath.sha256"
+          .\.github\scripts\New-AffinityPackage.ps1 -ArchivePath $assetPath
 
           "asset_name=$assetName" >> $env:GITHUB_OUTPUT
           "asset_path=$assetPath" >> $env:GITHUB_OUTPUT

@@ -138,6 +138,8 @@ namespace Affinity
         private string _dataStatus = "Waiting for telemetry";
         private string _settingsStatus = "Settings not saved in this session";
         private double _currentContextDistanceKm;
+        private double _carDistanceOnOtherTracksKm;
+        private double _trackDistanceInOtherCarsKm;
         private double _sessionDistanceKm;
         private double _totalDistanceKm;
         private double _currentContextUsedTime;
@@ -587,21 +589,31 @@ namespace Affinity
             InitializeDatabase();
             _database = LoadRuntimeDatabase();
 
+            RegisterProperties(pluginManager);
+            RefreshDistanceSummaries();
+            RefreshGameDebugLoggingOptions();
+            SimHub.Logging.Current.Info($"Affinity v{Version} - Initialised");
+        }
+
+        private void RegisterProperties(PluginManager pluginManager)
+        {
             pluginManager.AddProperty("Affinity.Version", GetType(), Version);
             pluginManager.AddProperty("Affinity.IsGameRunning", GetType(), false);
             pluginManager.AddProperty("Affinity.GameName", GetType(), string.Empty);
             pluginManager.AddProperty("Affinity.TrackName", GetType(), string.Empty);
             pluginManager.AddProperty("Affinity.CarModel", GetType(), string.Empty);
+            pluginManager.AddProperty("Affinity.ComboDistanceKm", GetType(), 0.0);
+            pluginManager.AddProperty("Affinity.ComboDistanceMiles", GetType(), 0.0);
+            pluginManager.AddProperty("Affinity.CarDistanceKm", GetType(), 0.0);
+            pluginManager.AddProperty("Affinity.CarDistanceMiles", GetType(), 0.0);
+            pluginManager.AddProperty("Affinity.TrackDistanceKm", GetType(), 0.0);
+            pluginManager.AddProperty("Affinity.TrackDistanceMiles", GetType(), 0.0);
             pluginManager.AddProperty("Affinity.CurrentContextDistanceKm", GetType(), 0.0);
             pluginManager.AddProperty("Affinity.CurrentContextDistanceMiles", GetType(), 0.0);
             pluginManager.AddProperty("Affinity.SessionDistanceKm", GetType(), 0.0);
             pluginManager.AddProperty("Affinity.SessionDistanceMiles", GetType(), 0.0);
             pluginManager.AddProperty("Affinity.DataFilePath", GetType(), _databasePath);
             pluginManager.AddProperty("Affinity.DebugLogPath", GetType(), GetDebugLogPathForSettingsKey(string.Empty));
-
-            RefreshDistanceSummaries();
-            RefreshGameDebugLoggingOptions();
-            SimHub.Logging.Current.Info($"Affinity v{Version} - Initialised");
         }
 
         public void DataUpdate(PluginManager pluginManager, ref GameData data)
@@ -797,6 +809,7 @@ namespace Affinity
                     _activeSessionUsedTimeSeconds = 0.0;
                     SessionDistanceKm = 0.0;
                     TrackBucket activeBucket = GetOrCreateTrackBucket(gameName, carModel, trackName, trackNameWithConfig);
+                    CacheOtherComboDistances(activeBucket);
                     CurrentContextDistanceKm = activeBucket.TotalDistanceMeters / MetersPerKilometer;
                     CurrentContextUsedTime = activeBucket.UsedTime;
                     DataStatus = "Tracking session distance and time";
@@ -1688,6 +1701,34 @@ namespace Affinity
             return trackBucket;
         }
 
+        private void CacheOtherComboDistances(TrackBucket active)
+        {
+            // Only the active combo changes while driving. Add it back when publishing each sample.
+            GameBucket game = _database.Games[active.GameName];
+            CarBucket car = game.Cars[active.CarModel];
+            double otherTracksMeters = 0;
+            foreach (TrackBucket track in car.Tracks.Values)
+            {
+                if (!ReferenceEquals(track, active))
+                {
+                    otherTracksMeters += track.TotalDistanceMeters;
+                }
+            }
+
+            double otherCarsMeters = 0;
+            foreach (CarBucket otherCar in game.Cars.Values)
+            {
+                if (!ReferenceEquals(otherCar, car) &&
+                    otherCar.Tracks.TryGetValue(active.TrackNameWithConfig, out TrackBucket track))
+                {
+                    otherCarsMeters += track.TotalDistanceMeters;
+                }
+            }
+
+            _carDistanceOnOtherTracksKm = otherTracksMeters / MetersPerKilometer;
+            _trackDistanceInOtherCarsKm = otherCarsMeters / MetersPerKilometer;
+        }
+
         private bool TryPromoteAccTrackContext(
             Guid sessionId,
             IAffinityGameProfile profile,
@@ -1721,6 +1762,7 @@ namespace Affinity
             CurrentTrackName = trackName;
             CurrentTrackNameWithConfig = trackNameWithConfig;
             _activeContextKey = BuildContextKey(rawGameName, carModel, trackNameWithConfig);
+            CacheOtherComboDistances(promotedBucket);
             CurrentContextDistanceKm = promotedBucket.TotalDistanceMeters / MetersPerKilometer;
             CurrentContextUsedTime = promotedBucket.UsedTime;
             return true;
@@ -2243,11 +2285,20 @@ namespace Affinity
 
         private void PublishProperties(PluginManager pluginManager, string gameName, string trackName, string carModel, double totalKm, double sessionKm)
         {
+            double totalMiles = totalKm * MetersPerKilometer / MetersPerMile;
+            double carKm = IsTelemetryActive ? totalKm + _carDistanceOnOtherTracksKm : 0.0;
+            double trackKm = IsTelemetryActive ? totalKm + _trackDistanceInOtherCarsKm : 0.0;
             pluginManager.SetPropertyValue("Affinity.GameName", GetType(), gameName);
             pluginManager.SetPropertyValue("Affinity.TrackName", GetType(), trackName);
             pluginManager.SetPropertyValue("Affinity.CarModel", GetType(), carModel);
+            pluginManager.SetPropertyValue("Affinity.ComboDistanceKm", GetType(), IsTelemetryActive ? totalKm : 0.0);
+            pluginManager.SetPropertyValue("Affinity.ComboDistanceMiles", GetType(), IsTelemetryActive ? totalMiles : 0.0);
+            pluginManager.SetPropertyValue("Affinity.CarDistanceKm", GetType(), carKm);
+            pluginManager.SetPropertyValue("Affinity.CarDistanceMiles", GetType(), carKm * MetersPerKilometer / MetersPerMile);
+            pluginManager.SetPropertyValue("Affinity.TrackDistanceKm", GetType(), trackKm);
+            pluginManager.SetPropertyValue("Affinity.TrackDistanceMiles", GetType(), trackKm * MetersPerKilometer / MetersPerMile);
             pluginManager.SetPropertyValue("Affinity.CurrentContextDistanceKm", GetType(), totalKm);
-            pluginManager.SetPropertyValue("Affinity.CurrentContextDistanceMiles", GetType(), totalKm * MetersPerKilometer / MetersPerMile);
+            pluginManager.SetPropertyValue("Affinity.CurrentContextDistanceMiles", GetType(), totalMiles);
             pluginManager.SetPropertyValue("Affinity.SessionDistanceKm", GetType(), sessionKm);
             pluginManager.SetPropertyValue("Affinity.SessionDistanceMiles", GetType(), sessionKm * MetersPerKilometer / MetersPerMile);
         }

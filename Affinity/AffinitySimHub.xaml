@@ -568,7 +568,7 @@
                 <DataTemplate DataType="{x:Type local:GameDistanceTab}">
                     <DataTemplate.Resources>
                         <DataTemplate x:Key="LeaderRow">
-                            <Grid Height="34">
+                            <Grid Height="34" Background="Transparent" ToolTip="{Binding AllTimeToolTip}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="24" />
                                     <ColumnDefinition Width="*" />
@@ -578,7 +578,7 @@
                                 <TextBlock Text="{Binding Rank}" FontWeight="SemiBold" VerticalAlignment="Center"
                                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                    <TextBlock x:Name="LeaderName" Text="{Binding DisplayName}" ToolTip="{Binding DisplayName}"
+                                    <TextBlock x:Name="LeaderName" Text="{Binding DisplayName}"
                                                TextTrimming="CharacterEllipsis" Foreground="#F2F4F6" />
                                     <Border Height="3" Margin="0,4,0,0" Background="#48515A" CornerRadius="1.5">
                                         <Border CornerRadius="1.5" Background="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ItemsControl}}">

@@ -10,6 +10,7 @@ namespace Affinity
         public string Name { get; internal set; }
         public string Layout { get; internal set; }
         public string DisplayName => string.IsNullOrWhiteSpace(Layout) ? Name : $"{Name} · {Layout}";
+        public string AllTimeToolTip => $"{DisplayName}{Environment.NewLine}{BarFraction:0.0%} of this game's all-time distance";
         public string LastDrivenDisplay { get; internal set; }
         public string UsedTimeDisplay { get; internal set; }
         public double DistanceDisplay { get; internal set; }

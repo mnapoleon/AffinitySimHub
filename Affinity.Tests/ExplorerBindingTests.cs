@@ -121,6 +121,14 @@ namespace Affinity.Tests
                     }
                     double FirstBar(string panel) => Descendants<Border>(Descendants<ItemsControl>(view).Single(c => c.Name == panel))
                         .Select(b => b.RenderTransform).OfType<ScaleTransform>().First().ScaleX;
+                    void CheckTooltip(string name, double fraction)
+                    {
+                        var tooltip = Descendants<Grid>(view).Where(g => g.DataContext is GameExplorerRow entry &&
+                            entry.DisplayName == name).Select(g => g.ToolTip).OfType<string>().SingleOrDefault();
+                        Assert.IsNotNull(tooltip, $"Missing all-time tooltip for {name}.");
+                        Assert.IsTrue(tooltip.Contains(name), tooltip);
+                        Assert.IsTrue(tooltip.Contains($"{fraction:0.0%} of this game's all-time distance"), tooltip);
+                    }
 
                     Refresh(10);
                     var related = Descendants<ItemsControl>(view).Single(c =>
@@ -129,6 +137,7 @@ namespace Affinity.Tests
                     Assert.IsTrue(viewport.ActualHeight >= related.DesiredSize.Height,
                         $"The first related car should fit below the banner ({viewport.ActualHeight} available for {related.DesiredSize.Height}).");
                     CollectionAssert.AreEqual(new[] { "Spa", "Monza", "Nürburgring Nordschleife - Tourist" }, Labels("AllTimeTracks"));
+                    CheckTooltip("Nürburgring Nordschleife - Tourist", 4d / 24);
                     var period = Descendants<ComboBox>(view).Single(c =>
                         ReferenceEquals(c.ItemsSource, plugin.SelectedGameTab.TimePeriodFilterOptions));
                     period.SelectedIndex = 3;
@@ -136,8 +145,10 @@ namespace Affinity.Tests
                     Assert.IsNull(plugin.SelectedGameTab.Explorer.Selected);
                     CollectionAssert.AreEqual(new[] { "BMW", "Ferrari", "Porsche 911 GT3 RS" }, Labels("AllTimeCars"));
                     Assert.AreEqual(10d / 24, FirstBar("AllTimeCars"), 1e-6);
+                    CheckTooltip("BMW", 10d / 24);
                     Refresh(5);
                     Assert.AreEqual(8d / 19, FirstBar("AllTimeTracks"), 1e-6);
+                    CheckTooltip("BMW", 5d / 19);
                     CollectionAssert.AreEqual(new[] { "Monza", "Spa", "Nürburgring Nordschleife - Tourist" }, Labels("AllTimeTracks"));
                     CollectionAssert.AreEqual(new[] { "Ferrari", "BMW", "Porsche 911 GT3 RS" }, Labels("AllTimeCars"));
                     Assert.IsTrue(Descendants<TextBlock>(view).Any(t => t.Name == "LeaderTime" && t.Text == "00:15:00"));
@@ -150,6 +161,7 @@ namespace Affinity.Tests
                     CollectionAssert.AreEqual(new[] { "Daytona" }, Labels("AllTimeTracks"));
                     CollectionAssert.AreEqual(new[] { "Mazda" }, Labels("AllTimeCars"));
                     Assert.AreEqual(1d, FirstBar("AllTimeCars"), 1e-6);
+                    CheckTooltip("Daytona", 1d);
                 }
             });
         }

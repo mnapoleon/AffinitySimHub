@@ -22,6 +22,49 @@ namespace Affinity.Tests
             RunOnSta(VerifyExplorerBindings);
         }
 
+        [DataTestMethod]
+        [DataRow(1280, 10)]
+        [DataRow(1280, 2)]
+        [DataRow(720, 2)]
+        public void Overview_ShareSwitchKeepsChartRowHeight(int width, int gameCount)
+        {
+            RunOnSta(() =>
+            {
+                var plugin = new AffinityPlugin();
+                var patterns = new AffinityPatternSnapshot
+                {
+                    HasSufficientData = true,
+                    DistanceShares = Enumerable.Range(1, gameCount)
+                        .Select(i => new OverviewShareRow { Label = $"Game {i}", MetricDisplay = "50 km" }).ToArray(),
+                    TrackShares = new[] { "Spa", "Monza", "Brands Hatch", "Other" }
+                        .Select(name => new AffinityTrackShare { Label = name, DistanceDisplayText = "25 km", SharePercent = 25 }).ToList()
+                };
+                AffinityOverviewSummaryTests.InvokeApplySummarySnapshot(plugin, new AffinitySummarySnapshot(), patterns);
+                using (var host = new HwndSource(new HwndSourceParameters("Share layout", width, 740) { WindowStyle = 0 }))
+                {
+                    var view = plugin.GetWPFSettingsControl(null);
+                    host.RootVisual = view;
+                    view.UpdateLayout();
+                    view.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                    var panel = Descendants<Border>(view).Single(b => b.Name == "DistancePatternPanel");
+                    var chart = Descendants<AffinityDonutChart>(panel).Single();
+                    double gameHeight = panel.ActualHeight;
+                    Assert.IsFalse(chart.IsVisible);
+
+                    Descendants<RadioButton>(panel).Single(b => b.Name == "TrackShareMode").IsChecked = true;
+                    view.UpdateLayout();
+                    Assert.IsTrue(chart.IsVisible);
+                    Assert.AreEqual(gameHeight, panel.ActualHeight, 0.1, "Switching to tracks moved the content below the charts.");
+                    Assert.IsTrue(Math.Min(chart.ActualHeight, chart.ActualWidth) > 180, "The donut should be larger than before.");
+
+                    Descendants<RadioButton>(panel).Single(b => b.Name == "GameShareMode").IsChecked = true;
+                    view.UpdateLayout();
+                    Assert.IsFalse(chart.IsVisible);
+                    Assert.AreEqual(gameHeight, panel.ActualHeight, 0.1);
+                }
+            });
+        }
+
         [TestMethod]
         public void Overview_SelectionAndSharesFollowRankingAndOneSharedPeriod()
         {
@@ -62,9 +105,8 @@ namespace Affinity.Tests
                     var tracks = Descendants<RadioButton>(view).Single(c => c.Name == "TrackShareMode");
                     tracks.IsChecked = true;
                     view.UpdateLayout();
-                    var panels = Descendants<StackPanel>(view).ToArray();
-                    Assert.AreEqual(Visibility.Collapsed, panels.Single(p => p.Name == "GameSharePanel").Visibility);
-                    Assert.AreEqual(Visibility.Visible, panels.Single(p => p.Name == "TrackSharePanel").Visibility);
+                    Assert.IsFalse(shares.IsVisible);
+                    Assert.IsTrue(Descendants<AffinityDonutChart>(view).Single().IsVisible);
                     var period = Descendants<ComboBox>(view).Single(c => ReferenceEquals(c.ItemsSource, overview.PeriodOptions));
                     Assert.AreEqual(2, Descendants<ComboBox>(view).Count(), "Only Period and Rank by should remain.");
                     Assert.IsTrue(Descendants<TextBlock>(view).Any(t => t.Text == "All-time session trends"));

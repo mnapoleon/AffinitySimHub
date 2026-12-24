@@ -268,7 +268,7 @@ UPDATE tracks SET display_name = 'Monza GP Display';";
                     "The public display summary still groups identical display labels.");
                 var plugin = LoadPlugin(repository);
                 var tab = plugin.GameTabs.Single();
-                plugin.SelectedTopLevelTab = tab;
+                plugin.SelectedTopLevelTab = plugin.TopLevelTabs[1];
                 foreach (string period in new[] { GameDistanceTab.TimePeriodAllTime, GameDistanceTab.TimePeriodLast7Days })
                 {
                     tab.SelectedTimePeriodFilterKey = period;

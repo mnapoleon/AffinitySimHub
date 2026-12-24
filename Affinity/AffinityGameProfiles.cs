@@ -125,6 +125,8 @@ namespace Affinity
 
         bool MatchesLogoName(string gameName);
 
+        string ResolveCarModel(StatusDataBase status, string fallback);
+
         TelemetryDisposition EvaluateTelemetry(AffinityTelemetryContext context);
 
         string GetTrackDisplayName(string rawTrackNameWithConfig, AffinityTrackDisplayContext context);
@@ -260,6 +262,8 @@ namespace Affinity
         {
             return MatchesNormalized(normalizedGameName);
         }
+
+        public virtual string ResolveCarModel(StatusDataBase status, string fallback) => fallback;
 
         public virtual TelemetryDisposition EvaluateTelemetry(AffinityTelemetryContext context)
         {
@@ -413,7 +417,8 @@ namespace Affinity
                 new LeMansUltimateProfile(),
                 new ProjectMotorRacingProfile(),
                 new RFactor2Profile(),
-                new RaceRoomProfile()
+                new RaceRoomProfile(),
+                new RichardBurnsRallyProfile()
             });
         }
 

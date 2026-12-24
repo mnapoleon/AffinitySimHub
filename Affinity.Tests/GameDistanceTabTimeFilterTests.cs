@@ -131,7 +131,8 @@ namespace Affinity.Tests
             Assert.AreEqual(2, view.RelatedCount);
             CollectionAssert.AreEqual(new[] { "BMW M3 GT2", "Ferrari 488 GT3" },
                 view.Related.Select(r => r.Key).ToArray());
-            Assert.AreEqual(0.4, view.Related[1].BarFraction, 1e-6);
+            Assert.AreEqual(5d / 7, view.Related[0].BarFraction, 1e-6);
+            Assert.AreEqual(2d / 7, view.Related[1].BarFraction, 1e-6);
         }
 
         [TestMethod]
@@ -144,6 +145,8 @@ namespace Affinity.Tests
             Assert.AreEqual(1440d, view.Selected.UsedTime);
             Assert.AreEqual(100d * 1440 / 3240, view.SharePercent.Value, 1e-6);
             CollectionAssert.AreEqual(new[] { "spa", "monza_gp" }, view.Related.Select(r => r.Key).ToArray());
+            Assert.AreEqual(1200d / 1440, view.Related[0].BarFraction, 1e-6);
+            Assert.AreEqual(240d / 1440, view.Related[1].BarFraction, 1e-6);
             tab.SelectedSortModeKey = GameDistanceTab.SortByRecentlyDriven;
             view = GameExplorerBuilder.Build(tab, true, "Ferrari 488 GT3", DateTime.Today);
             Assert.IsFalse(view.ShowBars);
@@ -176,6 +179,31 @@ namespace Affinity.Tests
             Assert.AreEqual(21d, view.Selected.DistanceDisplay);
             Assert.AreEqual(30d, view.PeriodDistanceDisplay);
             Assert.AreEqual(70d, view.SharePercent.Value, 1e-6);
+            Assert.AreEqual(6d / 21, view.Related[0].BarFraction, 1e-6);
+            Assert.AreEqual(20d / 21, view.Related.Sum(r => r.BarFraction), 1e-6);
+        }
+
+        [TestMethod]
+        public void Explorer_RelatedSharesUseSelectedCarAndPeriodForEachMetric()
+        {
+            var tab = BuildTab();
+            tab.SelectedTimePeriodFilterKey = GameDistanceTab.TimePeriodLast7Days;
+            tab.SetTimePeriodSummaries(new[]
+            {
+                Row("Assetto Corsa", "Ferrari 488 GT3", "spa", 3, 60, default),
+                Row("Assetto Corsa", "Ferrari 488 GT3", "monza_gp", 1, 240, default),
+                Row("Assetto Corsa", "BMW M3 GT2", "spa", 20, 900, default)
+            });
+            tab.BrowseCars = true;
+            tab.ExplorerSelectedKey = "Ferrari 488 GT3";
+            Assert.AreEqual("spa", tab.Explorer.Related[0].Key);
+            Assert.AreEqual(0.75, tab.Explorer.Related[0].BarFraction, 1e-6);
+            tab.SelectedSortModeKey = GameDistanceTab.SortByTimeDriven;
+            Assert.AreEqual("monza_gp", tab.Explorer.Related[0].Key);
+            Assert.AreEqual(0.8, tab.Explorer.Related[0].BarFraction, 1e-6);
+            Assert.AreEqual(0.2, tab.Explorer.Related[1].BarFraction, 1e-6);
+            tab.ExplorerSelectedKey = "BMW M3 GT2";
+            Assert.AreEqual(1d, tab.Explorer.Related.Single().BarFraction);
         }
 
         [TestMethod]
@@ -194,7 +222,9 @@ namespace Affinity.Tests
                 view.Items.Select(r => r.LastDrivenDisplay).ToArray());
             Assert.AreEqual(0d, GameExplorerBuilder.Build(tab, false, "T3", noon.Date).SharePercent.Value);
             tab.SelectedSortModeKey = GameDistanceTab.SortByTimeDriven;
-            Assert.IsNull(GameExplorerBuilder.Build(tab, false, "T0", noon.Date).SharePercent);
+            var noTime = GameExplorerBuilder.Build(tab, false, "T0", noon.Date);
+            Assert.IsNull(noTime.SharePercent);
+            Assert.AreEqual(0d, noTime.Related.Single().BarFraction);
         }
 
         [TestMethod]

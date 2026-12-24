@@ -117,14 +117,15 @@ namespace Affinity
 
     public sealed class AffinityDonutChart : FrameworkElement
     {
-        private static readonly Brush[] SegmentBrushes =
+        public static readonly DependencyProperty SegmentBrushesProperty = DependencyProperty.Register(
+            nameof(SegmentBrushes), typeof(IReadOnlyList<Brush>), typeof(AffinityDonutChart),
+            new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+
+        public IReadOnlyList<Brush> SegmentBrushes
         {
-            CreateBrush("#2CB7F0"),
-            CreateBrush("#F4A340"),
-            CreateBrush("#76C77A"),
-            CreateBrush("#D888D6"),
-            CreateBrush("#F17474")
-        };
+            get => (IReadOnlyList<Brush>)GetValue(SegmentBrushesProperty);
+            set => SetValue(SegmentBrushesProperty, value);
+        }
 
         private INotifyCollectionChanged observedCollection;
 
@@ -154,7 +155,7 @@ namespace Affinity
             AffinityTrackShare[] shares = ItemsSource?.Where(item => item != null).ToArray() ?? Array.Empty<AffinityTrackShare>();
             IReadOnlyList<AffinityDonutSegment> segments = AffinityPatternChartGeometry.BuildDonutSegments(shares.Select(item => item.SharePercent).ToArray());
             for (int index = 0; index < segments.Count; index++)
-                DrawSegment(drawingContext, center, layout.Radius, layout.StrokeThickness, segments[index], SegmentBrushes[index % SegmentBrushes.Length]);
+                DrawSegment(drawingContext, center, layout.Radius, layout.StrokeThickness, segments[index], GetSegmentBrush(index));
 
             AffinityTrackShare leader = shares.OrderByDescending(item => item.SharePercent).FirstOrDefault();
             if (leader != null)
@@ -179,6 +180,9 @@ namespace Affinity
         {
             InvalidateVisual();
         }
+
+        internal Brush GetSegmentBrush(int index) => SegmentBrushes?.Count > 0
+            ? SegmentBrushes[index % SegmentBrushes.Count] : AffinityPalette.Lime;
 
         internal static void DrawSegment(DrawingContext context, Point center, double radius, double thickness, AffinityDonutSegment segment, Brush brush)
         {
@@ -225,6 +229,16 @@ namespace Affinity
     {
         private INotifyCollectionChanged observedCollection;
 
+        public static readonly DependencyProperty StrokeProperty = DependencyProperty.Register(
+            nameof(Stroke), typeof(Brush), typeof(AffinitySparkline),
+            new FrameworkPropertyMetadata(AffinityPalette.Lime, FrameworkPropertyMetadataOptions.AffectsRender));
+
+        public Brush Stroke
+        {
+            get => (Brush)GetValue(StrokeProperty);
+            set => SetValue(StrokeProperty, value);
+        }
+
         public static readonly DependencyProperty ValuesProperty = DependencyProperty.Register(
             nameof(Values),
             typeof(IEnumerable<double>),
@@ -262,7 +276,7 @@ namespace Affinity
                     geometryContext.PolyLineTo(points.Skip(1).Select(point => ToRenderPoint(point, width, height, padding)).ToList(), true, false);
             }
             geometry.Freeze();
-            drawingContext.DrawGeometry(null, new Pen(CreateBrush("#2CB7F0"), 2), geometry);
+            drawingContext.DrawGeometry(null, new Pen(Stroke, 2), geometry);
         }
 
         private static void OnValuesChanged(DependencyObject dependencyObject, DependencyPropertyChangedEventArgs args)

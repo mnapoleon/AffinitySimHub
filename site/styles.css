@@ -1,11 +1,11 @@
 :root {
-    --panel: rgba(10, 22, 30, 0.78);
-    --line: rgba(129, 200, 255, 0.22);
-    --text: #f2f7fa;
-    --muted: #a9c0cf;
-    --accent: #56d3ff;
-    --accent-strong: #19a8df;
-    --warm: #ffd166;
+    --panel: rgba(27, 32, 29, 0.78);
+    --line: rgba(184, 204, 175, 0.22);
+    --text: #f4f7f1;
+    --muted: #bdc8bd;
+    --accent: #c2fb57;
+    --accent-strong: #a9e63c;
+    --lavender: #c4adff;
     --shadow: 0 20px 60px rgba(0, 0, 0, 0.28);
 }
 
@@ -22,9 +22,9 @@ body {
     color: var(--text);
     font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
     background:
-        radial-gradient(circle at top left, rgba(86, 211, 255, 0.18), transparent 32%),
-        radial-gradient(circle at top right, rgba(255, 209, 102, 0.14), transparent 24%),
-        linear-gradient(180deg, #09131b 0%, #0d1f29 42%, #08131a 100%);
+        radial-gradient(circle at top left, rgba(194, 251, 87, 0.11), transparent 32%),
+        radial-gradient(circle at top right, rgba(196, 173, 255, 0.13), transparent 24%),
+        linear-gradient(180deg, #0d110f 0%, #151b18 42%, #0c100e 100%);
 }
 
 a {
@@ -97,7 +97,7 @@ code {
 
 .eyebrow {
     margin: 0 0 12px;
-    color: var(--warm);
+    color: var(--lavender);
     font-size: 0.8rem;
     font-weight: 700;
     letter-spacing: 0.18em;
@@ -121,6 +121,7 @@ code {
 .feature-card p,
 .install-card p,
 .shot-card figcaption,
+.overlay-grid figcaption,
 .footer p {
     color: var(--muted);
 }
@@ -156,8 +157,8 @@ code {
 
 .button-primary {
     background: linear-gradient(135deg, var(--accent), var(--accent-strong));
-    color: #04212d;
-    box-shadow: 0 10px 30px rgba(25, 168, 223, 0.28);
+    color: #16200e;
+    box-shadow: 0 10px 30px rgba(194, 251, 87, 0.15);
 }
 
 .button-secondary {
@@ -169,7 +170,7 @@ code {
     padding: clamp(18px, 3vw, 34px);
     border: 1px solid var(--line);
     border-radius: 28px;
-    background: linear-gradient(150deg, #153444, #07141c);
+    background: linear-gradient(150deg, #283425, #121714);
     box-shadow: var(--shadow);
     font-variant-numeric: tabular-nums;
 }
@@ -223,8 +224,8 @@ code {
     place-content: center;
     text-align: center;
     border-radius: 50%;
-    background: radial-gradient(closest-side, #102937 84%, transparent 86%),
-                conic-gradient(var(--accent) 26%, #304c5a 0);
+    background: radial-gradient(closest-side, #232d21 84%, transparent 86%),
+                conic-gradient(var(--accent) 26%, #424940 0);
     font-size: 0.8rem;
 }
 
@@ -245,6 +246,7 @@ code {
 .car-ranking li {
     display: grid;
     grid-template-columns: 1fr auto;
+    align-items: end;
     gap: 8px;
     margin-top: 16px;
 }
@@ -254,7 +256,7 @@ code {
     grid-column: 1 / -1;
     height: 4px;
     border-radius: 4px;
-    background: linear-gradient(to right, #ffba6a var(--bar), #304c5a 0);
+    background: linear-gradient(to right, var(--lavender) var(--bar), #424940 0);
 }
 
 .car-ranking span {
@@ -262,12 +264,14 @@ code {
 }
 
 .feature-grid,
+.overlay-grid,
 .install-grid {
     display: grid;
     gap: 18px;
 }
 
 .feature-card,
+.overlay-grid figure,
 .shot-card,
 .install-card {
     border: 1px solid var(--line);
@@ -319,6 +323,7 @@ code {
 }
 
 .feature-card,
+.overlay-grid figure,
 .install-card {
     padding: 22px;
 }
@@ -339,7 +344,7 @@ code {
 .gallery {
     position: relative;
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(8, minmax(0, 1fr));
     gap: 12px;
 }
 
@@ -365,13 +370,13 @@ code {
 }
 
 .gallery input:checked + label {
-    color: #04212d;
+    color: #16200e;
     background: var(--accent);
 }
 
 .gallery input:focus-visible + label,
 a:focus-visible {
-    outline: 3px solid var(--warm);
+    outline: 3px solid var(--lavender);
     outline-offset: 3px;
 }
 
@@ -379,14 +384,17 @@ a:focus-visible {
     display: none;
     grid-column: 1 / -1;
     margin: 0;
-    padding: 18px;
+    padding: 19px;
 }
 
 #overview:checked ~ .overview,
+#patterns:checked ~ .patterns,
+#games:checked ~ .games,
 #tracks:checked ~ .tracks,
 #cars:checked ~ .cars,
-#patterns:checked ~ .patterns,
-#settings:checked ~ .settings {
+#recent:checked ~ .recent,
+#settings:checked ~ .settings,
+#classic:checked ~ .classic {
     display: block;
 }
 
@@ -396,7 +404,8 @@ a:focus-visible {
     line-height: 1.6;
 }
 
-.shot-card h3 {
+.shot-card h3,
+.overlay-grid h3 {
     color: var(--text);
     margin: 0 0 6px;
     font-size: 1.25rem;
@@ -413,6 +422,32 @@ a:focus-visible {
     display: block;
     width: 100%;
     height: auto;
+}
+
+.overlay-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.overlay-grid figure {
+    margin: 0;
+}
+
+.overlay-grid figcaption {
+    line-height: 1.6;
+    margin-bottom: 18px;
+}
+
+.overlay-grid img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+}
+
+.overlay-grid a {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    cursor: zoom-in;
 }
 
 .game-list {
@@ -481,7 +516,12 @@ a:focus-visible {
         align-items: flex-start;
     }
 
+    .overlay-grid {
+        grid-template-columns: 1fr;
+    }
+
     .gallery {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
         gap: 6px;
     }
 
@@ -512,17 +552,12 @@ a:focus-visible {
 }
 
 @media (max-width: 480px) {
-    .gallery {
-        grid-template-columns: repeat(6, minmax(0, 1fr));
+    .car-ranking li {
+        font-size: 0.875rem;
     }
 
-    .gallery label {
-        grid-column: span 2;
-    }
-
-    .gallery label[for="patterns"],
-    .gallery label[for="settings"] {
-        grid-column: span 3;
+    .car-ranking span {
+        text-align: right;
     }
 }
 

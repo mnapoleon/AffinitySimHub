@@ -9,6 +9,8 @@ namespace Affinity
         public string Key { get; internal set; }
         public string Name { get; internal set; }
         public string Layout { get; internal set; }
+        public string DisplayName => string.IsNullOrWhiteSpace(Layout) ? Name : $"{Name} · {Layout}";
+        public string AllTimeToolTip => $"{DisplayName}{Environment.NewLine}{BarFraction:0.0%} of this game's all-time distance";
         public string LastDrivenDisplay { get; internal set; }
         public string UsedTimeDisplay { get; internal set; }
         public double DistanceDisplay { get; internal set; }
@@ -34,6 +36,17 @@ namespace Affinity
 
     internal static class GameExplorerBuilder
     {
+        internal static IReadOnlyList<GameExplorerRow> AllTimeTopThree(GameDistanceTab tab, bool cars)
+        {
+            // The lifetime summaries are already ordered by distance, independently of explorer filters.
+            var rows = (cars ? Cars(tab.CarSummaries, DateTime.Today) : Tracks(tab.TrackSummaries, DateTime.Today))
+                .Take(3).ToArray();
+            if (tab.TotalDistanceDisplay > 0)
+                foreach (var row in rows)
+                    row.BarFraction = Math.Min(1, row.DistanceDisplay / tab.TotalDistanceDisplay);
+            return rows;
+        }
+
         internal static GameExplorerView Build(GameDistanceTab tab, bool browseCars, string preferredKey, DateTime localToday)
         {
             var period = tab.GetActiveTimePeriodRows();
@@ -83,8 +96,9 @@ namespace Affinity
 
             view.Selected = selected;
             double total = byTime ? view.PeriodSeconds : view.PeriodDistanceDisplay;
+            double selectedTotal = Metric(selected);
             if (total > 0)
-                view.SharePercent = Math.Min(100, 100 * Metric(selected) / total);
+                view.SharePercent = Math.Min(100, 100 * selectedTotal / total);
 
             var pairs = period.Where(r => (browseCars ? r.CarModel : r.TrackNameWithConfig) == selected.Key);
             if (browseCars)
@@ -100,13 +114,10 @@ namespace Affinity
                 view.Related = Cars(tab.ApplyResultLimit(tab.SortCarSummaries(cars)), localToday).ToList();
             }
 
-            if (view.ShowBars && view.Related.Count > 0)
-            {
-                double maximum = Metric(view.Related[0]);
-                if (maximum > 0)
-                    foreach (var row in view.Related)
-                        row.BarFraction = Metric(row) / maximum;
-            }
+            // Related rows share the selection's full period total, including rows outside the result limit.
+            if (view.ShowBars && selectedTotal > 0)
+                foreach (var row in view.Related)
+                    row.BarFraction = Math.Min(1, Metric(row) / selectedTotal);
 
             return view;
 

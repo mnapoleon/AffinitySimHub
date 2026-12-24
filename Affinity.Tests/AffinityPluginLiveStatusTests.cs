@@ -50,7 +50,7 @@ namespace Affinity.Tests
                 refresh.Invoke(plugin, new object[] { force });
 
                 Assert.AreSame(pattern, plugin.DrivingPatternSnapshot, "Telemetry refresh must not rebuild driving patterns.");
-                Assert.AreSame(plugin.SelectedTopLevelTab, plugin.SelectedGameTab);
+                Assert.AreSame(plugin.TopLevelTabs[1], plugin.SelectedTopLevelTab);
                 Assert.AreEqual("iRacing", plugin.SelectedGameTab.GameName);
                 Assert.AreEqual(GameDistanceTab.TimePeriodLast30Days, plugin.SelectedGameTab.SelectedTimePeriodFilterKey);
                 Assert.AreEqual(GameDistanceTab.SortByTimeDriven, plugin.SelectedGameTab.SelectedSortModeKey);
@@ -128,7 +128,7 @@ namespace Affinity.Tests
                     if (fromOverview)
                     {
                         Assert.AreSame(plugin.TopLevelTabs[0], plugin.SelectedTopLevelTab);
-                        plugin.SelectedTopLevelTab = plugin.GameTabs.Single();
+                        plugin.SelectedTopLevelTab = plugin.TopLevelTabs[1];
                     }
                     Assert.IsTrue(plugin.SelectedGameTab.BrowseCars);
                     Assert.AreEqual("MX", plugin.SelectedGameTab.ExplorerSearch);
@@ -172,7 +172,7 @@ namespace Affinity.Tests
             game.Cars.Add("MX-5", car);
             GetField<AffinityDatabase>(plugin, "_database").Games.Add("iRacing", game);
             plugin.RefreshDistanceSummaries();
-            plugin.SelectedTopLevelTab = plugin.GameTabs.Single();
+            plugin.SelectedTopLevelTab = plugin.TopLevelTabs[1];
             plugin.SelectedGameTab.SelectedTimePeriodFilterKey = GameDistanceTab.TimePeriodLast30Days;
             plugin.SelectedGameTab.SelectedSortModeKey = GameDistanceTab.SortByTimeDriven;
             plugin.SelectedGameTab.SelectedResultLimitKey = GameDistanceTab.ResultLimitTop5;

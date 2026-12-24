@@ -489,6 +489,10 @@ namespace Affinity
 
         public List<CarDistanceSummary> CarSummaries { get; set; } = new List<CarDistanceSummary>();
 
+        public IReadOnlyList<GameExplorerRow> AllTimeTopTracks => GameExplorerBuilder.AllTimeTopThree(this, cars: false);
+
+        public IReadOnlyList<GameExplorerRow> AllTimeTopCars => GameExplorerBuilder.AllTimeTopThree(this, cars: true);
+
         public List<DistanceSummary> RawSummaries { get; set; } = new List<DistanceSummary>();
 
         public List<TrackDistanceSummary> VisibleTrackSummaries
@@ -1020,6 +1024,11 @@ namespace Affinity
         public CarDistanceSummary FeaturedCarSummary { get; set; }
 
         public bool HasFeaturedCar => FeaturedCarSummary != null;
+    }
+
+    public sealed class AffinityGamesTab
+    {
+        public string Header => "Games";
     }
 
     public class AffinitySettingsTab

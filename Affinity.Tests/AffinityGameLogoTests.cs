@@ -35,6 +35,8 @@ namespace Affinity.Tests
             Assert.AreEqual("365960.jpg", AffinityPlugin.TryGetGameLogoFileName("RFactor2"));
             Assert.AreEqual("211500.jpg", AffinityPlugin.TryGetGameLogoFileName("RRRE"));
             Assert.AreEqual("2399420.jpg", AffinityPlugin.TryGetGameLogoFileName("LMU"));
+            Assert.AreEqual("RBR.jpg", AffinityPlugin.TryGetGameLogoFileName("RBR"));
+            Assert.AreEqual("RBR.jpg", AffinityPlugin.TryGetGameLogoFileName("Richard Burns Rally"));
         }
 
         [TestMethod]

@@ -53,10 +53,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Resource Include="assets\affinity-icon-24.png" />
-  </ItemGroup>
-
-  <ItemGroup>
     <Content Include="ac_track_id_map.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>

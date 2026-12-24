@@ -23,6 +23,8 @@ namespace Affinity.Tests
             AssertProfile(registry, "iRacing", "iracing", "iRacing", "iRacing.jpg");
             AssertProfile(registry, "LMU", "lmu", "Le Mans Ultimate", "2399420.jpg");
             AssertProfile(registry, "Project Motor Racing", "projectmotorracing", "Project Motor Racing", "299970.jpg");
+            AssertProfile(registry, "RBR", "rbr", "Richard Burns Rally", "RBR.jpg");
+            AssertProfile(registry, "Richard Burns Rally", "rbr", "Richard Burns Rally", "RBR.jpg");
             AssertProfile(registry, "RFactor2", "rfactor2", "rFactor 2", "365960.jpg");
             AssertProfile(registry, "R3E", "raceroomracingexperience", "RaceRoom Racing Experience", "211500.jpg");
             AssertProfile(registry, "RRRE", "raceroomracingexperience", "RaceRoom Racing Experience", "211500.jpg");
@@ -59,10 +61,10 @@ namespace Affinity.Tests
                 .SupportedProfiles
                 .ToArray();
 
-            Assert.AreEqual(9, profiles.Length);
-            Assert.AreEqual(9, profiles.Select(item => item.SettingsKey).Distinct().Count());
-            Assert.AreEqual(9, profiles.Select(item => item.DisplayName).Distinct(StringComparer.OrdinalIgnoreCase).Count());
-            Assert.AreEqual(9, profiles.Select(item => item.LogoFileName).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+            Assert.AreEqual(10, profiles.Length);
+            Assert.AreEqual(10, profiles.Select(item => item.SettingsKey).Distinct().Count());
+            Assert.AreEqual(10, profiles.Select(item => item.DisplayName).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+            Assert.AreEqual(10, profiles.Select(item => item.LogoFileName).Distinct(StringComparer.OrdinalIgnoreCase).Count());
             Assert.IsTrue(profiles.All(item => item.IsSupported));
         }
 
@@ -536,6 +538,125 @@ namespace Affinity.Tests
                 new AffinityGameRuntimeState());
 
             Assert.AreEqual(TelemetryDisposition.Active, profile.EvaluateTelemetry(context));
+        }
+
+        [TestMethod]
+        public void ResolveCarModel_LmuGroupsDifferentLiveriesOfTheSameModel()
+        {
+            IAffinityGameProfile profile = AffinityGameProfileRegistry.CreateDefault().Resolve("LMU");
+            ProfileStatusData vista = CreateLmuModelStatus("Ferrari 296 LMGT3 Evo");
+            ProfileStatusData kessel = CreateLmuModelStatus("Ferrari 296 LMGT3 Evo");
+
+            Assert.AreEqual("Ferrari 296 LMGT3 Evo", profile.ResolveCarModel(vista, "Vista AF Corse 2026"));
+            Assert.AreEqual("Ferrari 296 LMGT3 Evo", profile.ResolveCarModel(kessel, "Kessel Racing 2026"));
+        }
+
+        [TestMethod]
+        public void ResolveCarModel_LmuDistinguishesDifferentModelsFromTheSameTeam()
+        {
+            IAffinityGameProfile profile = AffinityGameProfileRegistry.CreateDefault().Resolve("LMU");
+            ProfileStatusData gt = CreateLmuModelStatus("Porsche 911 GT3 R");
+            ProfileStatusData hypercar = CreateLmuModelStatus("Porsche 963");
+
+            Assert.AreNotEqual(
+                profile.ResolveCarModel(gt, "Proton Competition 2025"),
+                profile.ResolveCarModel(hypercar, "Proton Competition 2025"));
+        }
+
+        [TestMethod]
+        public void ResolveCarModel_LmuDistinguishesLiveVerifiedFerrariAndPorsche()
+        {
+            IAffinityGameProfile profile = AffinityGameProfileRegistry.CreateDefault().Resolve("LMU");
+            var ferrari = CreateLmuModelStatus("Ferrari 296 LMGT3 Evo");
+            var porsche = CreateLmuModelStatus("Porsche 911 GT3 R LMGT3");
+
+            Assert.AreEqual("Ferrari 296 LMGT3 Evo", profile.ResolveCarModel(ferrari, "Kessel Racing 2026"));
+            Assert.AreEqual("Porsche 911 GT3 R LMGT3", profile.ResolveCarModel(porsche, "Manthey DK Engineering 2026"));
+        }
+
+        [TestMethod]
+        public void ResolveCarModel_LmuReadsNullTerminatedNativeModelFromTelemetry()
+        {
+            IAffinityGameProfile profile = AffinityGameProfileRegistry.CreateDefault().Resolve("LMU");
+            var status = CreateLmuModelStatus(" Ferrari 499P\0ignored");
+
+            Assert.AreEqual("Ferrari 499P", profile.ResolveCarModel(status, "AF Corse"));
+        }
+
+        [TestMethod]
+        public void ResolveCarModel_LmuReadsFullLengthNativeModelWithoutTerminator()
+        {
+            IAffinityGameProfile profile = AffinityGameProfileRegistry.CreateDefault().Resolve("LMU");
+            var status = CreateLmuModelStatus("Alpine A424", padToNativeSize: false);
+
+            Assert.AreEqual("Alpine A424", profile.ResolveCarModel(status, "Alpine Endurance Team"));
+        }
+
+        [TestMethod]
+        public void ResolveCarModel_LmuTrimsTrailingWhitespaceAndPunctuation()
+        {
+            IAffinityGameProfile profile = AffinityGameProfileRegistry.CreateDefault().Resolve("LMU");
+            const string expected = "Corvette Z06 LMGT3.R";
+
+            foreach (string model in new[]
+            {
+                expected,
+                expected + ".",
+                expected + ". \t! ",
+                expected + "—. ",
+                " " + expected + ". "
+            })
+            {
+                Assert.AreEqual(expected, profile.ResolveCarModel(CreateLmuModelStatus(model), "Corvette Racing"));
+            }
+        }
+
+        [TestMethod]
+        public void ResolveCarModel_LmuFallsBackWhenRawModelMissingOrUnusable()
+        {
+            IAffinityGameProfile profile = AffinityGameProfileRegistry.CreateDefault().Resolve("LMU");
+            foreach (object raw in new object[]
+            {
+                null,
+                new { mVehicleName = "Iron Dames" },
+                new { PlayerNativeTelemetry = new { mVehicleModel = (byte[])null } },
+                new { PlayerNativeTelemetry = new { mVehicleModel = Array.Empty<byte>() } },
+                new { PlayerNativeTelemetry = new { mVehicleModel = new byte[30] } },
+                new { PlayerNativeTelemetry = new { mVehicleModel = 3 } },
+                CreateLmuModelStatus(" ").RawData,
+                CreateLmuModelStatus(" . ! ").RawData,
+                CreateLmuModelStatus("Unknown Car").RawData,
+                CreateLmuModelStatus("Unknown Car. ").RawData,
+                CreateLmuModelStatus("Unknown!").RawData
+            })
+            {
+                Assert.AreEqual("Iron Dames", profile.ResolveCarModel(new ProfileStatusData { RawData = raw }, "Iron Dames"));
+            }
+        }
+
+        [TestMethod]
+        public void ResolveCarModel_OtherProfilesKeepExistingIdentity()
+        {
+            var registry = AffinityGameProfileRegistry.CreateDefault();
+            ProfileStatusData status = CreateLmuModelStatus("Different raw value");
+            foreach (IAffinityGameProfile profile in registry.SupportedProfiles.Where(profile => profile.SettingsKey != "lmu"))
+            {
+                Assert.AreEqual("Existing Model", profile.ResolveCarModel(status, "Existing Model"), profile.SettingsKey);
+            }
+        }
+
+        private static ProfileStatusData CreateLmuModelStatus(string model, bool padToNativeSize = true)
+        {
+            byte[] bytes = System.Text.Encoding.UTF8.GetBytes(model);
+            if (padToNativeSize)
+            {
+                Array.Resize(ref bytes, 30);
+            }
+
+            return new ProfileStatusData
+            {
+                RawData = new { PlayerNativeTelemetry = new { mVehicleModel = bytes } }
+            };
         }
 
         [TestMethod]

@@ -121,7 +121,6 @@ namespace Affinity
         private double _sessionLapCounterDistanceBaselineMeters;
         private double _profileCounterLastMeters = -1.0;
         private double _profileCounterSessionMeters;
-        private ImageSource _pictureIcon;
         private string _settingsPath = string.Empty;
         private string _databasePath = string.Empty;
         private string _legacyDatabasePath = string.Empty;
@@ -138,6 +137,8 @@ namespace Affinity
         private string _dataStatus = "Waiting for telemetry";
         private string _settingsStatus = "Settings not saved in this session";
         private double _currentContextDistanceKm;
+        private double _carDistanceOnOtherTracksKm;
+        private double _trackDistanceInOtherCarsKm;
         private double _sessionDistanceKm;
         private double _totalDistanceKm;
         private double _currentContextUsedTime;
@@ -168,7 +169,6 @@ namespace Affinity
         private DateTime _lastTelemetryDebugLogUtc = DateTime.MinValue;
         private DateTime _lastSessionSampleUtc = DateTime.MinValue;
         private readonly AffinityOverviewTab _overviewTab = new AffinityOverviewTab();
-        private readonly AffinitySettingsTab _settingsTab = new AffinitySettingsTab();
 
         [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
         private static extern IntPtr LoadLibrary(string fileName);
@@ -180,14 +180,15 @@ namespace Affinity
 
         public AffinityPlugin()
         {
-            RebuildTopLevelTabs();
+            TopLevelTabs = new object[] { _overviewTab, new AffinityGamesTab(), new AffinitySettingsTab() };
+            SelectedTopLevelTab = _overviewTab;
         }
 
         public PluginManager PluginManager { get; set; }
 
         public AffinitySettings Settings { get; private set; } = new AffinitySettings();
 
-        public ImageSource PictureIcon => _pictureIcon ?? (_pictureIcon = CreatePictureIcon());
+        public ImageSource PictureIcon => AffinityPalette.GetMark(UseClassicTheme);
 
         public string LeftMenuTitle => "Affinity";
 
@@ -210,6 +211,25 @@ namespace Affinity
         {
             get => !DisplayInMiles;
             set => DisplayInMiles = !value;
+        }
+
+        public bool UseClassicTheme
+        {
+            get => Settings.UseClassicTheme;
+            set
+            {
+                if (Settings.UseClassicTheme == value)
+                    return;
+
+                Settings.UseClassicTheme = value;
+                NotifyThemeChanged();
+            }
+        }
+
+        private void NotifyThemeChanged()
+        {
+            OnPropertyChanged(nameof(UseClassicTheme));
+            OnPropertyChanged(nameof(PictureIcon));
         }
 
         public bool IsDebugLoggingEnabled
@@ -253,12 +273,14 @@ namespace Affinity
             }
         }
 
-        public ObservableCollection<GameDistanceTab> GameTabs { get; } = new ObservableCollection<GameDistanceTab>();
+        public IReadOnlyList<GameDistanceTab> GameTabs { get; private set; } = Array.Empty<GameDistanceTab>();
+
+        public IReadOnlyList<GameTabFilterOption> GameOptions { get; private set; } = Array.Empty<GameTabFilterOption>();
 
         public AffinityTopSummarySection OverallTopSummarySection { get; private set; } =
             new AffinityTopSummarySection { Header = "Top Overall" };
 
-        public ObservableCollection<object> TopLevelTabs { get; } = new ObservableCollection<object>();
+        public IReadOnlyList<object> TopLevelTabs { get; }
 
         public ObservableCollection<GameDebugLoggingOption> GameDebugLoggingOptions { get; } = new ObservableCollection<GameDebugLoggingOption>();
 
@@ -464,10 +486,22 @@ namespace Affinity
             }
         }
 
+        public string SelectedGameName
+        {
+            get => SelectedGameTab?.GameName;
+            set
+            {
+                // WPF can temporarily clear the selection when the available games change.
+                var game = GameTabs.FirstOrDefault(tab => tab.GameName == value);
+                if (game != null)
+                    SelectedGameTab = game;
+            }
+        }
+
         public GameDistanceTab SelectedGameTab
         {
             get => _selectedGameTab;
-            set
+            private set
             {
                 if (ReferenceEquals(_selectedGameTab, value))
                 {
@@ -476,6 +510,7 @@ namespace Affinity
 
                 _selectedGameTab = value;
                 OnPropertyChanged();
+                OnPropertyChanged(nameof(SelectedGameName));
             }
         }
 
@@ -491,15 +526,6 @@ namespace Affinity
 
                 _selectedTopLevelTab = value;
                 OnPropertyChanged();
-
-                if (value is GameDistanceTab gameTab)
-                {
-                    SelectedGameTab = gameTab;
-                }
-                else if (!(value is AffinitySettingsTab) && !(value is AffinityOverviewTab))
-                {
-                    SelectedGameTab = null;
-                }
             }
         }
 
@@ -574,6 +600,7 @@ namespace Affinity
             InitializeStoragePaths(pluginManager);
             _acTrackMapPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ac_track_id_map.json");
             Settings = LoadSettings();
+            NotifyThemeChanged();
             EnsureDefaultGameDebugLoggingSettings();
             _assettoCorsaTrackMap = LoadAssettoCorsaTrackMap();
             _trackDisplayContext = new AffinityTrackDisplayContext(_assettoCorsaTrackMap);
@@ -581,21 +608,31 @@ namespace Affinity
             InitializeDatabase();
             _database = LoadRuntimeDatabase();
 
+            RegisterProperties(pluginManager);
+            RefreshDistanceSummaries();
+            RefreshGameDebugLoggingOptions();
+            SimHub.Logging.Current.Info($"Affinity v{Version} - Initialised");
+        }
+
+        private void RegisterProperties(PluginManager pluginManager)
+        {
             pluginManager.AddProperty("Affinity.Version", GetType(), Version);
             pluginManager.AddProperty("Affinity.IsGameRunning", GetType(), false);
             pluginManager.AddProperty("Affinity.GameName", GetType(), string.Empty);
             pluginManager.AddProperty("Affinity.TrackName", GetType(), string.Empty);
             pluginManager.AddProperty("Affinity.CarModel", GetType(), string.Empty);
+            pluginManager.AddProperty("Affinity.ComboDistanceKm", GetType(), 0.0);
+            pluginManager.AddProperty("Affinity.ComboDistanceMiles", GetType(), 0.0);
+            pluginManager.AddProperty("Affinity.CarDistanceKm", GetType(), 0.0);
+            pluginManager.AddProperty("Affinity.CarDistanceMiles", GetType(), 0.0);
+            pluginManager.AddProperty("Affinity.TrackDistanceKm", GetType(), 0.0);
+            pluginManager.AddProperty("Affinity.TrackDistanceMiles", GetType(), 0.0);
             pluginManager.AddProperty("Affinity.CurrentContextDistanceKm", GetType(), 0.0);
             pluginManager.AddProperty("Affinity.CurrentContextDistanceMiles", GetType(), 0.0);
             pluginManager.AddProperty("Affinity.SessionDistanceKm", GetType(), 0.0);
             pluginManager.AddProperty("Affinity.SessionDistanceMiles", GetType(), 0.0);
             pluginManager.AddProperty("Affinity.DataFilePath", GetType(), _databasePath);
             pluginManager.AddProperty("Affinity.DebugLogPath", GetType(), GetDebugLogPathForSettingsKey(string.Empty));
-
-            RefreshDistanceSummaries();
-            RefreshGameDebugLoggingOptions();
-            SimHub.Logging.Current.Info($"Affinity v{Version} - Initialised");
         }
 
         public void DataUpdate(PluginManager pluginManager, ref GameData data)
@@ -625,10 +662,10 @@ namespace Affinity
                 }
 
                 string gameName = NormalizeContextValue(data.GameName, "Unknown Game");
-                string carModel = NormalizeContextValue(data.NewData.CarModel, "Unknown Car");
+                IAffinityGameProfile profile = _gameProfiles.Resolve(gameName);
+                string carModel = profile.ResolveCarModel(data.NewData, NormalizeContextValue(data.NewData.CarModel, "Unknown Car"));
                 string trackName = NormalizeContextValue(data.NewData.TrackName, "Unknown Track");
                 string trackNameWithConfig = NormalizeContextValue(data.NewData.TrackNameWithConfig, trackName);
-                IAffinityGameProfile profile = _gameProfiles.Resolve(gameName);
                 TelemetryDisposition disposition = profile.EvaluateTelemetry(new AffinityTelemetryContext
                 {
                     GameData = data,
@@ -791,6 +828,7 @@ namespace Affinity
                     _activeSessionUsedTimeSeconds = 0.0;
                     SessionDistanceKm = 0.0;
                     TrackBucket activeBucket = GetOrCreateTrackBucket(gameName, carModel, trackName, trackNameWithConfig);
+                    CacheOtherComboDistances(activeBucket);
                     CurrentContextDistanceKm = activeBucket.TotalDistanceMeters / MetersPerKilometer;
                     CurrentContextUsedTime = activeBucket.UsedTime;
                     DataStatus = "Tracking session distance and time";
@@ -1338,6 +1376,7 @@ namespace Affinity
             SaveSettings();
             RefreshGameDebugLoggingOptions();
             OnPropertyChanged(nameof(Settings));
+            NotifyThemeChanged();
             OnPropertyChanged(nameof(IsDebugLoggingEnabled));
             RefreshDistanceSummaries();
             NotifyDistanceDisplayChanged();
@@ -1682,6 +1721,34 @@ namespace Affinity
             return trackBucket;
         }
 
+        private void CacheOtherComboDistances(TrackBucket active)
+        {
+            // Only the active combo changes while driving. Add it back when publishing each sample.
+            GameBucket game = _database.Games[active.GameName];
+            CarBucket car = game.Cars[active.CarModel];
+            double otherTracksMeters = 0;
+            foreach (TrackBucket track in car.Tracks.Values)
+            {
+                if (!ReferenceEquals(track, active))
+                {
+                    otherTracksMeters += track.TotalDistanceMeters;
+                }
+            }
+
+            double otherCarsMeters = 0;
+            foreach (CarBucket otherCar in game.Cars.Values)
+            {
+                if (!ReferenceEquals(otherCar, car) &&
+                    otherCar.Tracks.TryGetValue(active.TrackNameWithConfig, out TrackBucket track))
+                {
+                    otherCarsMeters += track.TotalDistanceMeters;
+                }
+            }
+
+            _carDistanceOnOtherTracksKm = otherTracksMeters / MetersPerKilometer;
+            _trackDistanceInOtherCarsKm = otherCarsMeters / MetersPerKilometer;
+        }
+
         private bool TryPromoteAccTrackContext(
             Guid sessionId,
             IAffinityGameProfile profile,
@@ -1715,6 +1782,7 @@ namespace Affinity
             CurrentTrackName = trackName;
             CurrentTrackNameWithConfig = trackNameWithConfig;
             _activeContextKey = BuildContextKey(rawGameName, carModel, trackNameWithConfig);
+            CacheOtherComboDistances(promotedBucket);
             CurrentContextDistanceKm = promotedBucket.TotalDistanceMeters / MetersPerKilometer;
             CurrentContextUsedTime = promotedBucket.UsedTime;
             return true;
@@ -2237,11 +2305,20 @@ namespace Affinity
 
         private void PublishProperties(PluginManager pluginManager, string gameName, string trackName, string carModel, double totalKm, double sessionKm)
         {
+            double totalMiles = totalKm * MetersPerKilometer / MetersPerMile;
+            double carKm = IsTelemetryActive ? totalKm + _carDistanceOnOtherTracksKm : 0.0;
+            double trackKm = IsTelemetryActive ? totalKm + _trackDistanceInOtherCarsKm : 0.0;
             pluginManager.SetPropertyValue("Affinity.GameName", GetType(), gameName);
             pluginManager.SetPropertyValue("Affinity.TrackName", GetType(), trackName);
             pluginManager.SetPropertyValue("Affinity.CarModel", GetType(), carModel);
+            pluginManager.SetPropertyValue("Affinity.ComboDistanceKm", GetType(), IsTelemetryActive ? totalKm : 0.0);
+            pluginManager.SetPropertyValue("Affinity.ComboDistanceMiles", GetType(), IsTelemetryActive ? totalMiles : 0.0);
+            pluginManager.SetPropertyValue("Affinity.CarDistanceKm", GetType(), carKm);
+            pluginManager.SetPropertyValue("Affinity.CarDistanceMiles", GetType(), carKm * MetersPerKilometer / MetersPerMile);
+            pluginManager.SetPropertyValue("Affinity.TrackDistanceKm", GetType(), trackKm);
+            pluginManager.SetPropertyValue("Affinity.TrackDistanceMiles", GetType(), trackKm * MetersPerKilometer / MetersPerMile);
             pluginManager.SetPropertyValue("Affinity.CurrentContextDistanceKm", GetType(), totalKm);
-            pluginManager.SetPropertyValue("Affinity.CurrentContextDistanceMiles", GetType(), totalKm * MetersPerKilometer / MetersPerMile);
+            pluginManager.SetPropertyValue("Affinity.CurrentContextDistanceMiles", GetType(), totalMiles);
             pluginManager.SetPropertyValue("Affinity.SessionDistanceKm", GetType(), sessionKm);
             pluginManager.SetPropertyValue("Affinity.SessionDistanceMiles", GetType(), sessionKm * MetersPerKilometer / MetersPerMile);
         }
@@ -2634,7 +2711,7 @@ namespace Affinity
             if (_overviewTab.PeriodKey == GameDistanceTab.TimePeriodAllTime)
                 _overviewTab.SetGames(_overviewTab.PeriodKey, snapshot.GameTabs);
 
-            object previouslySelectedTopLevelTab = SelectedTopLevelTab;
+            string selectedName = SelectedGameName;
             foreach (GameDistanceTab refreshedTab in snapshot.GameTabs)
             {
                 GameDistanceTab previousTab = GameTabs.FirstOrDefault(tab =>
@@ -2644,28 +2721,19 @@ namespace Affinity
                     refreshedTab.RestoreExplorerState(previousTab);
                 }
             }
-            bool canReuseTopLevelTabStructure = CanReuseTopLevelTabStructure(GameTabs, snapshot.GameTabs)
-                && TopLevelTabs.Count == GameTabs.Count + 2
-                && ReferenceEquals(TopLevelTabs[0], _overviewTab)
-                && ReferenceEquals(TopLevelTabs[TopLevelTabs.Count - 1], _settingsTab);
 
-            if (canReuseTopLevelTabStructure)
-            {
-                ReplaceGameTabsInCollections(GameTabs, TopLevelTabs, snapshot.GameTabs);
-            }
-            else
-            {
-                GameTabs.Clear();
-                foreach (GameDistanceTab tab in snapshot.GameTabs)
-                {
-                    GameTabs.Add(tab);
-                }
+            GameTabs = snapshot.GameTabs;
+            OnPropertyChanged(nameof(GameTabs));
 
-                RebuildTopLevelTabs();
+            // Keep the picker stable during live updates, even while the dropdown is open.
+            if (!GameOptions.Select(option => option.Key).SequenceEqual(GameTabs.Select(tab => tab.GameName)))
+            {
+                GameOptions = BuildGameOptions();
+                OnPropertyChanged(nameof(GameOptions));
             }
 
-            SelectedTopLevelTab = ResolveSelectedTopLevelTab(previouslySelectedTopLevelTab, GameTabs, _overviewTab, _settingsTab);
-            SelectedGameTab = SelectedTopLevelTab as GameDistanceTab;
+            SelectedGameTab = GameTabs.FirstOrDefault(tab =>
+                string.Equals(tab.GameName, selectedName, StringComparison.OrdinalIgnoreCase)) ?? GameTabs.FirstOrDefault();
 
             foreach (GameDistanceTab tab in GameTabs)
             {
@@ -2673,6 +2741,21 @@ namespace Affinity
             }
 
             RefreshGameDebugLoggingOptions();
+        }
+
+        private IReadOnlyList<GameTabFilterOption> BuildGameOptions()
+        {
+            var options = GameTabs.Select(tab =>
+            {
+                var profile = _gameProfiles.Resolve(tab.GameName);
+                return new GameTabFilterOption(tab.GameName, profile.IsSupported ? profile.DisplayName : tab.GameName);
+            }).ToArray();
+
+            // Different telemetry aliases can have separate histories under the same profile.
+            var byLabel = options.ToLookup(option => option.DisplayName);
+            return options.Select(option => byLabel[option.DisplayName].Count() > 1
+                ? new GameTabFilterOption(option.Key, $"{option.DisplayName} ({option.Key})")
+                : option).ToArray();
         }
 
         private static AffinityTopSummarySection CreateTopSummarySection(string header, AffinitySummarySnapshot snapshot)
@@ -2738,99 +2821,6 @@ namespace Affinity
             return logo;
         }
 
-        private void RebuildTopLevelTabs()
-        {
-            TopLevelTabs.Clear();
-            TopLevelTabs.Add(_overviewTab);
-            foreach (GameDistanceTab tab in GameTabs)
-            {
-                TopLevelTabs.Add(tab);
-            }
-
-            TopLevelTabs.Add(_settingsTab);
-        }
-
-        internal static bool CanReuseTopLevelTabStructure(
-            IReadOnlyList<GameDistanceTab> existingTabs,
-            IReadOnlyList<GameDistanceTab> refreshedTabs)
-        {
-            if (existingTabs == null || refreshedTabs == null || existingTabs.Count != refreshedTabs.Count)
-            {
-                return false;
-            }
-
-            for (int i = 0; i < existingTabs.Count; i++)
-            {
-                if (!string.Equals(existingTabs[i]?.GameName, refreshedTabs[i]?.GameName, StringComparison.OrdinalIgnoreCase))
-                {
-                    return false;
-                }
-            }
-
-            return true;
-        }
-
-        internal static void ReplaceGameTabsInCollections(
-            ObservableCollection<GameDistanceTab> gameTabs,
-            ObservableCollection<object> topLevelTabs,
-            IReadOnlyList<GameDistanceTab> refreshedTabs)
-        {
-            if (gameTabs == null)
-            {
-                throw new ArgumentNullException(nameof(gameTabs));
-            }
-
-            if (topLevelTabs == null)
-            {
-                throw new ArgumentNullException(nameof(topLevelTabs));
-            }
-
-            if (refreshedTabs == null)
-            {
-                throw new ArgumentNullException(nameof(refreshedTabs));
-            }
-
-            if (gameTabs.Count != refreshedTabs.Count || topLevelTabs.Count != refreshedTabs.Count + 2)
-            {
-                throw new ArgumentException("Tab collections must already match the refreshed game-tab structure.");
-            }
-
-            for (int i = 0; i < refreshedTabs.Count; i++)
-            {
-                gameTabs[i] = refreshedTabs[i];
-                topLevelTabs[i + 1] = refreshedTabs[i];
-            }
-        }
-
-        internal static object ResolveSelectedTopLevelTab(
-            object previousSelectedTopLevelTab,
-            IReadOnlyList<GameDistanceTab> refreshedTabs,
-            AffinityOverviewTab overviewTab,
-            AffinitySettingsTab settingsTab)
-        {
-            if (previousSelectedTopLevelTab is AffinityOverviewTab)
-            {
-                return overviewTab;
-            }
-
-            if (previousSelectedTopLevelTab is AffinitySettingsTab)
-            {
-                return settingsTab;
-            }
-
-            if (previousSelectedTopLevelTab is GameDistanceTab previousGameTab)
-            {
-                GameDistanceTab matchingTab = refreshedTabs?.FirstOrDefault(tab =>
-                    string.Equals(tab.GameName, previousGameTab.GameName, StringComparison.OrdinalIgnoreCase));
-                if (matchingTab != null)
-                {
-                    return matchingTab;
-                }
-            }
-
-            return overviewTab;
-        }
-
         private static void ExecuteOnUiThread(Action action)
         {
             if (action == null)
@@ -2845,17 +2835,6 @@ namespace Affinity
             }
 
             Application.Current.Dispatcher.BeginInvoke(action);
-        }
-
-        private static ImageSource CreatePictureIcon()
-        {
-            BitmapImage image = new BitmapImage();
-            image.BeginInit();
-            image.UriSource = new Uri("pack://application:,,,/Affinity;component/assets/affinity-icon-24.png", UriKind.Absolute);
-            image.CacheOption = BitmapCacheOption.OnLoad;
-            image.EndInit();
-            image.Freeze();
-            return image;
         }
 
         private static ImageSource LoadBitmapFromPath(string path)

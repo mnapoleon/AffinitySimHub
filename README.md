@@ -4,7 +4,7 @@
 
 `Affinity` is a SimHub plugin for tracking cumulative driving distance and driving time across multiple racing sims.
 
-Open the [Affinity game explorer](#affinity-game-explorer) to compare your sims, or use the [Game Explorer walkthrough](#game-explorer) to see which cars you drove at a circuit and where you spent the most time in a car.
+Compare your sims on the [Affinity tab](#affinity-game-explorer), explore a single sim on the [Games tab](#game-explorer) or check your totals while driving with the [distance overlays](#affinity-distance-overlays).
 
 ## What It Does
 
@@ -12,6 +12,40 @@ Open the [Affinity game explorer](#affinity-game-explorer) to compare your sims,
 - Ranks games by distance or driving time and shows how your driving changes over time.
 - Lets you explore each game's history by track layout or car, with search, period filters and rankings.
 - Displays kilometers or miles and supports optional telemetry debug logs for each game.
+- Includes [two distance overlays](#affinity-distance-overlays) for SimHub Dash Studio.
+
+By default, Affinity uses the overlays' lime green (`#C2FB57`) for the active tab, track highlights and charts. Lavender (`#C4ADFF`) highlights cars. Choose [Classic blue and orange](#settings-and-debug-logging) in Settings to switch themes.
+
+## Dashboard and overlay distance
+
+### Affinity Distance overlays
+
+**Affinity Distance** shows the active game, car, and track names with all three distance totals.
+
+![Affinity Distance overlay with sample values](DashTemplates/Affinity%20Distance/Affinity%20Distance.djson.png)
+
+**Affinity Distance Slim** fits the same totals into one row at one-third the height. **Combo** covers the current car and layout, **Car** covers all tracks, and **Track** covers all cars in the active game.
+
+![Affinity Distance Slim overlay with sample values](DashTemplates/Affinity%20Distance%20Slim/Affinity%20Distance%20Slim.djson.png)
+
+Both templates install with the [release or beta ZIP](#verify-and-install-a-release). In SimHub, enable Affinity, open **Dash Studio → Overlays**, and add either template to a new or existing layout. Position the overlay and save the layout. **Distance units** defaults to kilometers and can be switched to miles independently of the plugin display settings.
+
+For a manual template update, close SimHub and copy the complete [Affinity Distance](DashTemplates/Affinity%20Distance) or [Affinity Distance Slim](DashTemplates/Affinity%20Distance%20Slim) folder into the SimHub `DashTemplates` directory. Keep the artwork and metadata files alongside each `.djson` file.
+
+### Custom dashboards
+
+In SimHub Dash Studio, search for `AffinityPlugin` in the property picker or paste one of these NCalc expressions into a text binding. All totals are scoped to the active game.
+
+| Distance | Kilometers | Miles |
+| --- | --- | --- |
+| Current car on this track layout, all sessions | `[AffinityPlugin.Affinity.ComboDistanceKm]` | `[AffinityPlugin.Affinity.ComboDistanceMiles]` |
+| Current car across all tracks | `[AffinityPlugin.Affinity.CarDistanceKm]` | `[AffinityPlugin.Affinity.CarDistanceMiles]` |
+| Current track layout across all cars | `[AffinityPlugin.Affinity.TrackDistanceKm]` | `[AffinityPlugin.Affinity.TrackDistanceMiles]` |
+| Current session only | `[AffinityPlugin.Affinity.SessionDistanceKm]` | `[AffinityPlugin.Affinity.SessionDistanceMiles]` |
+
+For example, `round([AffinityPlugin.Affinity.ComboDistanceKm], 2)` rounds the total to two decimal places. Use `[AffinityPlugin.Affinity.GameName]`, `[AffinityPlugin.Affinity.TrackName]`, and `[AffinityPlugin.Affinity.CarModel]` to label the distance.
+
+The combo, car, and track totals include saved distance and live progress. They follow game, layout, and car changes automatically and return zero when tracking is inactive. Both units are available regardless of Affinity's display settings or period filters. Existing `CurrentContextDistanceKm` and `CurrentContextDistanceMiles` bindings continue to work.
 
 ## Supported Games
 
@@ -26,8 +60,9 @@ The plugin currently recognizes:
 - Project Motor Racing
 - rFactor 2
 - RaceRoom Racing Experience
+- Richard Burns Rally (RallySimFans)
 
-These nine entries are the concrete profiles in `AffinityGameProfileRegistry.SupportedProfiles`, which is the supported-game catalog used by runtime tracking, settings, debug logging, logos, and summary display. Matching is alphanumeric and case-insensitive. Runtime aliases include `R3E` and `RRRE` for RaceRoom; LMU runtime telemetry must resolve as `LMU`, while `Le Mans Ultimate` is retained only as a logo lookup alias.
+These ten entries are the concrete profiles in `AffinityGameProfileRegistry.SupportedProfiles`, which is the supported-game catalog used by runtime tracking, settings, debug logging, logos, and summary display. Matching is alphanumeric and case-insensitive. Runtime aliases include `R3E` and `RRRE` for RaceRoom; LMU runtime telemetry must resolve as `LMU`, while `Le Mans Ultimate` is retained only as a logo lookup alias.
 
 ## How It Works
 
@@ -85,6 +120,8 @@ The distance engine retains support for these internal session sources:
 
 AC EVO uses raw `Graphics.current_km` when a valid reading is available at session start, including zero. Affinity accumulates positive changes in the counter and re-anchors after a decrease, so garage returns and session restarts do not erase previously recorded distance. Missing or invalid samples during a counter-based session cause a new baseline on the next valid sample; distance during that gap is not estimated. If the counter is unavailable at session start, that session uses stateful derived distance instead. The source does not switch mid-session, avoiding double counting. Replays remain subject to the normal replay filter.
 
+Richard Burns Rally uses SimHub's metric `StintOdo` as a profile counter, so reverse movement and unfinished attempts count without interpreting a stage restart as a circuit lap. Invalid counter readings suspend tracking until a fresh baseline is available. Live RSF validation confirmed cumulative mileage across a relaunch and a completed 6.2 km stage that recorded approximately 6.50 km of driving. This supports the distance units; it is not a precision calibration.
+
 Other shipped supported profiles select stateful derived distance. Affinity integrates forward track-position movement across line wraps and applies profile decisions for simulator-specific anomalies instead of relying on raw `SessionOdo`.
 
 Shipped stateful derived distance is based on successive positions within the lap. The lap-derived formula remains available to the engine for RaceRoom's guarded floor and diagnostic/source calculations. RaceRoom garage departures establish a new segment baseline without inheriting completed-lap distance. On Nordschleife-NLS, a shortcut-driven counter jump that materially outruns observed position movement disables the counter floor for that segment while normal position movement continues to count.
@@ -129,8 +166,8 @@ That snapshot produces:
 
 - all-games total distance
 - all-games total used time
-- per-game tabs
-- per-game track and car summaries for Explorer
+- per-game totals in the Games tab
+- per-game track and car rankings with all-time leaders
 - featured cross-game summaries for game, track, and car
 
 This separation is useful because:
@@ -141,7 +178,9 @@ This separation is useful because:
 
 ### Affinity game explorer
 
-On the **Affinity** tab, the header always shows lifetime distance, driving time and game count. **Period** starts at **All time** and controls both the game ranking and [Driving Patterns](#driving-patterns). Each game's own tab keeps its filters independent.
+The Affinity header always shows all-time totals. **Period** controls both the game explorer and Driving Patterns. It defaults to **All time** and also offers **This month**, **Last month**, **Last 7 days**, **Last 30 days**, **Last 90 days**, and **This year**. The Games tab keeps independent filters for each game.
+
+The screenshots use sample drives from a local build. The last 30 days cover 3,290 km of a 6,415 km history.
 
 #### Which game did I drive most?
 
@@ -161,9 +200,9 @@ Scroll down on **Affinity** to explore completed sessions across all games in th
 - **Track share** always uses distance. It shows the top three tracks with their games and groups the rest under **Other**.
 - **Driving time by weekday** shows each day's percentage of driving time, the weekend share and the busiest day. Hover over a bar for the exact duration.
 
-![Driving Patterns with Spa at 19.7% of distance, Tuesday at 24% of driving time and seven more sessions than the previous period](site/assets/screenshots/driving-patterns.png)
+![Driving Patterns with Spa at 19.7% of distance, Thursday at 19% of driving time and seven more sessions than the previous period](site/assets/screenshots/driving-patterns.png)
 
-Up to three observations highlight habits or changes. The charts divide the period into eight intervals to show trends in distance, session count and median session duration.
+Up to three observations highlight habits or changes. The charts divide the period into eight intervals to show trends in distance, session count and median session duration. Switching between **Game share** and **Track share** keeps both charts at the same height.
 
 | Period on Affinity | Comparison |
 | --- | --- |
@@ -177,13 +216,19 @@ Driving Patterns needs at least five completed sessions in the selected period. 
 
 ### Game Explorer
 
-Open a game tab in Affinity. The **All time** banner shows lifetime distance, driving time and counts of tracks and cars for that game. The **Period total** beside the controls covers just the selected period. The screenshots below use sample sessions from the same 30 days in iRacing.
+Open **Games** and choose a game from the dropdown in the **All time** banner. The list includes games with recorded history. If two histories share a display name, the dropdown includes their telemetry names to tell them apart.
+
+**Top 3 tracks** and **Top 3 cars** rank your all-time leaders by distance. Each row shows distance and driving time. Hover over a row to see its full name and percentage of the game's lifetime distance, including entries outside the top three. The banner shows up to three entries per category.
+
+![iRacing’s all-time leaders, with 967 km at Spa and 1,358 km in the Porsche 911 GT3 R](site/assets/screenshots/games.png)
+
+The banner stays the same when you filter the explorer below it. For example, Spa accounts for 967 of 4,490 km in iRacing over all time. Choose **Last 30 days** to focus on 648 of 2,447 km.
 
 #### Which cars did I drive at Spa?
 
 1. Set **Period** to **Last 30 days** and leave **Rank by** on **Distance**.
 2. Choose **Tracks** and select the **Grand Prix** layout at **Spa**. Use **Search** to find it in a long list.
-3. Read **Cars driven here**. The Porsche leads with 312 km, so it gets the longest bar. The BMW's 165 km gives it a bar just over half as long.
+3. Read **Cars driven here**. The bars show each car's share of the 648 km at Spa. The Porsche leads with 312 km (48.1%), followed by the BMW with 165 km (25.5%).
 
 ![Spa selected in Tracks, with 648 km across four cars and a 26% distance share](site/assets/screenshots/game-tracks.png)
 
@@ -193,9 +238,15 @@ The ring compares Spa with the whole game for this period. Spa accounts for 648 
 
 1. Switch to **Cars**. The search clears and the period stays the same.
 2. Change **Rank by** to **Time driven** and select **Porsche 911 GT3 R**.
-3. Read **Tracks driven in this car**. Spa leads the five layouts with about 1 hour and 49 minutes. The ring now shows the Porsche's share of all iRacing driving time in this period, **29%**.
+3. Read **Tracks driven in this car**. Spa leads the five layouts with about 1 hour and 49 minutes, or **40.2%** of the time in this car. The ring now shows the Porsche's share of all iRacing driving time in this period, **29%**.
 
 ![Porsche 911 GT3 R selected in Cars, with five tracks ranked by driving time](site/assets/screenshots/game-cars.png)
+
+#### Where did I last drive this car?
+
+Set **Rank by** to **Recently driven** and **Show** to **Top 5**. Dates replace the bars and percentages. The ring switches back to distance. Only five cars appear, but the Porsche's 31% share still uses all eight cars in the total (748 of 2,447 km).
+
+![The five most recently driven cars, with the Porsche last driven yesterday at Spa](site/assets/screenshots/recent.png)
 
 #### Explorer controls
 
@@ -207,7 +258,7 @@ The ring compares Spa with the whole game for this period. Spa accounts for 648 
 | **Show** | All, Top 5 or Top 10 applies to each list independently. Neither search nor a row limit changes the period total, the ring or the related count. |
 | **Reset** | Clears the search and restores Tracks, All time, Distance and All for the current game. Saved driving history stays intact. |
 
-Each game keeps its view through refreshes and unit changes while SimHub is open. See [how Affinity calculates shares and handles missing dates](Affinity-distance-counting.md#game-tabs).
+While SimHub is open, each game keeps its filters and selection when you switch games, change tabs, refresh or change units. If the selected game disappears, Affinity selects the first available game. See [how Affinity calculates shares and handles missing dates](Affinity-distance-counting.md#games-tab).
 
 ### Track naming
 
@@ -221,9 +272,13 @@ The **Settings** header shows your plugin version and database path. Choose **Ki
 
 To troubleshoot a game, turn on **Log telemetry** and select it under **Per-game logging**. Affinity writes a separate [debug log](#runtime-files) for each selected game. Turning logging off preserves your selections.
 
-Select **Save** to keep your choices and check the message beside the buttons. **Restore Defaults** saves kilometers and turns off logging for every game. Affinity stores settings separately, so your driving history stays intact.
+Select **Save** to keep your choices and check the message beside the buttons. **Restore Defaults** saves lime and lavender, selects kilometers and turns off logging for every game. Affinity stores settings separately, so your driving history stays intact.
 
 ![Settings in a local build with Miles selected and telemetry logging enabled for iRacing only](site/assets/screenshots/settings-tab-v2.png)
+
+Under **Color theme**, choose **Lime and lavender** or **Classic blue and orange**. The change takes effect immediately and applies only to Affinity. Older settings files use lime and lavender until you choose a theme. Select **Save** to use your choice next time.
+
+![The same 30-day Spa breakdown in Classic blue and orange](site/assets/screenshots/classic.png)
 
 AC EVO debug snapshots include raw `Graphics.current_km` and `Graphics.DistanceTraveled`, graphics status and pit/location fields, session state and session identifiers. Assetto Corsa debug snapshots also include `Graphics.DistanceTraveled`. Missing fields are shown as `<missing>`; these raw values are recorded without unit conversion. When derived distance is unavailable, rate-limited `distance-unavailable` snapshots continue to capture these values.
 
@@ -235,7 +290,7 @@ Key files and folders:
 - [Affinity\AffinityPlugin.cs](Affinity/AffinityPlugin.cs): plugin runtime, persistence, telemetry handling
 - [Affinity\AffinitySummaryBuilder.cs](Affinity/AffinitySummaryBuilder.cs): summary aggregation and UI-facing snapshot creation
 - [Affinity\AffinityGameProfiles.cs](Affinity/AffinityGameProfiles.cs): profile contract, shared defaults, normalization, and registry
-- [Affinity\AffinityGameProfileImplementations.cs](Affinity/AffinityGameProfileImplementations.cs): the nine supported simulator profiles
+- [Affinity\AffinityGameProfileImplementations.cs](Affinity/AffinityGameProfileImplementations.cs): the ten supported simulator profiles
 - [Affinity\AffinityReplayDetector.cs](Affinity/AffinityReplayDetector.cs): shared reflection-based replay probes
 - [Affinity\AffinityDatabase.cs](Affinity/AffinityDatabase.cs): persisted storage and summary models
 - [Affinity\AffinitySimHub.xaml](Affinity/AffinitySimHub.xaml): SimHub settings/data UI
@@ -311,6 +366,8 @@ If SimHub is open and a DLL is locked, do not force the copy. Close or restart S
 
 GitHub releases are built by [.github/workflows/release.yml](.github/workflows/release.yml). The release workflow builds the plugin and uploads a ZIP payload plus a matching `.sha256` file as release assets.
 
+Release, beta, and CI use [New-AffinityPackage.ps1](.github/scripts/New-AffinityPackage.ps1) to package the six runtime files and both overlays. Each template includes the `.djson`, `.metadata`, `.ressources`, and two PNG previews. Screen positions are personal, so the package leaves `OverlayLayouts` untouched. It also excludes the track map, settings, and driving history.
+
 ### Beta ZIP
 
 Manual beta packages are built by [.github/workflows/beta-package.yml](.github/workflows/beta-package.yml). Run that workflow from the Actions tab, choose the semantic version bump, and download the uploaded artifact to get a ZIP payload plus matching `.sha256` file without creating a tag or GitHub release.
@@ -323,7 +380,11 @@ Before extracting the ZIP into your SimHub installation folder, verify its SHA-2
 Get-FileHash .\Affinity-v0.1.2.zip -Algorithm SHA256
 ```
 
-Compare that hash with `Affinity-v0.1.2.zip.sha256`, then extract the ZIP into `C:\Program Files (x86)\SimHub\` and restart SimHub. The ZIP includes both the standard `x86`/`x64` SQLite native DLL layout and backup copies under `PluginsData\Affinity\sqlite-native\`.
+Compare the hash with `Affinity-v0.1.2.zip.sha256`. For a beta, unpack the GitHub artifact first and verify the ZIP inside it.
+
+1. Close SimHub. If you customized either bundled template, back it up before upgrading. Extracting the ZIP can replace files with the same names.
+2. Extract the ZIP contents directly into the SimHub installation folder, usually `C:\Program Files (x86)\SimHub\`. Preserve the folder structure. `Affinity.dll` should sit beside `SimHubWPF.exe`, with both overlay folders under `DashTemplates\`.
+3. Start SimHub and enable Affinity if prompted. Choose an [overlay](#affinity-distance-overlays) in Dash Studio and save your layout.
 
 ### Stub-based development and tests
 
@@ -349,8 +410,8 @@ Affinity resolves its runtime data under `PluginsData\Affinity\` and migrates ol
 The plugin uses `IWPFSettingsV2` and a WPF-based settings view.
 
 - **Affinity** shows the [game ranking](#affinity-game-explorer) and [Driving Patterns](#driving-patterns). **Live status** at the bottom shows the current game, car and track, your session distance and the cumulative distance for that combination.
-- **Game tabs** open [Game Explorer](#game-explorer) for each game with recorded history.
-- **[Settings](#settings-and-debug-logging)** controls distance units and per-game telemetry logging.
+- **Games** opens [Game Explorer](#game-explorer) for the game you choose from the dropdown. The banner shows all-time totals and the top three tracks and cars.
+- **[Settings](#settings-and-debug-logging)** controls distance units, the color theme and per-game telemetry logging.
 
 The UI implementation lives in [AffinitySimHub.xaml](Affinity/AffinitySimHub.xaml) and [AffinitySimHub.xaml.cs](Affinity/AffinitySimHub.xaml.cs).
 
@@ -396,7 +457,7 @@ The repository includes a dedicated GitHub Pages site under [site](site).
 
 - The deployment workflow is [.github/workflows/pages.yml](.github/workflows/pages.yml).
 - It publishes only `site/`, which keeps the existing internal planning notes under `docs/` out of the public Pages output.
-- The screenshot gallery in [site/index.html](site/index.html) and this guide share images in [site/assets/screenshots](site/assets/screenshots). Use sample sessions for new driving history screenshots and check the example totals and percentages in both places.
+- The screenshot gallery in [site/index.html](site/index.html) and this guide share images in [site/assets/screenshots](site/assets/screenshots). Use sample sessions for new driving history screenshots and check the example totals and percentages in both places. The overlay previews on Pages are copies of the two `.djson.png` files in [DashTemplates](DashTemplates).
 
 ## Contributing Notes
 

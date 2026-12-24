@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel;
 using System.Globalization;
 using System.Windows.Data;
 using System.Windows;
@@ -6,12 +7,12 @@ using System.Windows.Controls;
 
 namespace Affinity
 {
-    // Bound the two scrolling lists even when the outer settings viewer measures with infinite height.
+    // Leave room for the all-time rankings and scrollable explorer when the host is short.
     public sealed class GameTabHeightConverter : IMultiValueConverter
     {
         public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture) =>
-            values[0] is GameDistanceTab && values[1] is double height
-                ? Math.Max(620, height)
+            values[0] is AffinityGamesTab && values[1] is double height
+                ? Math.Max(770, height)
                 : double.PositiveInfinity;
 
         public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture) =>
@@ -26,6 +27,13 @@ namespace Affinity
         {
             _plugin = plugin;
             InitializeComponent();
+            Resources.MergedDictionaries.Add(AffinityPalette.CreateResources(plugin.UseClassicTheme));
+            PropertyChangedEventManager.AddHandler(plugin, ThemeChanged, nameof(AffinityPlugin.UseClassicTheme));
+        }
+
+        private void ThemeChanged(object sender, PropertyChangedEventArgs args)
+        {
+            Resources.MergedDictionaries[0] = AffinityPalette.CreateResources(_plugin.UseClassicTheme);
         }
 
         private void SaveButton_Click(object sender, RoutedEventArgs e)
@@ -53,7 +61,7 @@ namespace Affinity
             // One-way binding keeps initialization, refresh and Reset from requesting history.
             var combo = (ComboBox)sender;
             if (!combo.IsLoaded || !(combo.DataContext is GameDistanceTab tab) ||
-                !ReferenceEquals(tab, _plugin.SelectedTopLevelTab) ||
+                !ReferenceEquals(tab, _plugin.SelectedGameTab) ||
                 e.AddedItems.Count != 1 || !(e.AddedItems[0] is GameTabFilterOption period) ||
                 period.Key == tab.SelectedTimePeriodFilterKey)
                 return;

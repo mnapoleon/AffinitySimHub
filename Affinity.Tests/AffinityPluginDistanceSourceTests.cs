@@ -30,6 +30,271 @@ namespace Affinity.Tests
         }
 
         [TestMethod]
+        public void DataUpdate_Ams2ComparesOdometerAcrossActiveFramesAndSeparatesCars()
+        {
+            string directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            try
+            {
+                var plugin = new AffinityPlugin();
+                var manager = CreatePluginManager(plugin);
+                plugin.Settings.EnableDebugLogging = true;
+                plugin.Settings.GameDebugLogging["automobilista2"] = true;
+                SetPrivateField(plugin, "_debugLogPath", Path.Combine(directory, "debug.log"));
+                var status = CreateStatus(0, 2000, 100, 50);
+                GameData data = CreateGameData(status, Guid.NewGuid());
+                SetMemberValue(data, "GameName", "Automobilista2");
+                void Sample(double position, float km, int participant = 1)
+                {
+                    status.RawData = new { mOdometerKM = km, mViewedParticipantIndex = participant };
+                    SetProperty(status, "TrackPositionMeters", position);
+                    SetProperty(status, "TrackPositionPercent", position / 2000);
+                    plugin.DataUpdate(manager, ref data);
+                }
+
+                Sample(100, 120.5f);
+                Sample(101, 120.501f);
+                Sample(102, 120.5025f);
+                Assert.AreEqual(0.0025, plugin.SessionDistanceKm, 0.000005);
+                SetProperty(status, "CarModel", "Other Car");
+                Sample(100, -1);
+                Sample(101, 0);
+                Sample(102, 0.002f);
+                Sample(103, 0.001f);
+                Sample(104, float.NaN);
+                Sample(210, 999, participant: 2);
+
+                string[] lines = File.ReadAllLines(Path.Combine(directory, "debug.automobilista2.log"));
+                Assert.IsTrue(lines.First().Contains("mOdometerKM=120.5"), lines.First());
+                string[] ends = lines.Where(line => line.Contains("reason=session-end")).ToArray();
+                Assert.AreEqual(2, ends.Length);
+                Assert.IsTrue(ends[0].Contains("car=\"Test Car\""), ends[0]);
+                Assert.IsTrue(ends[0].Contains("odoFirstKm=120.500000"), ends[0]);
+                Assert.IsTrue(ends[0].Contains("odoDeltaM=2.50 affinityDeltaM=2.50 odoMinusAffinityM=0.00"), ends[0]);
+                Assert.IsTrue(ends[1].Contains("car=\"Other Car\""), ends[1]);
+                Assert.IsTrue(ends[1].Contains("sessM=4.00"), ends[1]);
+                Assert.IsTrue(ends[1].Contains("odoFirstKm=0.000000 odoLastKm=0.001000"), ends[1]);
+                Assert.IsTrue(ends[1].Contains("odoDeltaM=1.00 affinityDeltaM=2.00 odoMinusAffinityM=-1.00"), ends[1]);
+                Assert.IsTrue(ends[1].Contains("odoDrops=1"), ends[1]);
+            }
+            finally
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+
+        [TestMethod]
+        public void DataUpdate_Ams2ReportsMissingReadingsAtRestartAndHonorsLoggingToggle()
+        {
+            string directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            try
+            {
+                var plugin = new AffinityPlugin();
+                var manager = CreatePluginManager(plugin);
+                plugin.Settings.EnableDebugLogging = true;
+                plugin.Settings.GameDebugLogging["automobilista2"] = false;
+                SetPrivateField(plugin, "_debugLogPath", Path.Combine(directory, "debug.log"));
+                string path = Path.Combine(directory, "debug.automobilista2.log");
+                var status = CreateStatus(0, 2000, 100, 50);
+                GameData data = CreateGameData(status, Guid.NewGuid());
+                SetMemberValue(data, "GameName", "Automobilista2");
+                status.RawData = new { mOdometerKM = 44f };
+                plugin.DataUpdate(manager, ref data);
+                var stopped = new GameData();
+                plugin.DataUpdate(manager, ref stopped);
+                Assert.IsFalse(File.Exists(path));
+
+                plugin.Settings.GameDebugLogging["automobilista2"] = true;
+                status.RawData = null;
+                plugin.DataUpdate(manager, ref data);
+                status.RawData = new { mOdometerKM = float.PositiveInfinity };
+                plugin.DataUpdate(manager, ref data);
+                SetProperty(status, "IsSessionRestart", true);
+                status.RawData = new { mOdometerKM = 44f };
+                plugin.DataUpdate(manager, ref data);
+                plugin.DataUpdate(manager, ref stopped);
+                plugin.DataUpdate(manager, ref stopped);
+
+                string[] ends = File.ReadAllLines(path).Where(line => line.Contains("reason=session-end")).ToArray();
+                Assert.AreEqual(2, ends.Length);
+                Assert.IsTrue(ends[0].Contains("odoSamples=0 odoDeltaM=<missing>"), ends[0]);
+                Assert.IsTrue(ends[1].Contains("odoSamples=1 odoFirstKm=44.000000"), ends[1]);
+                Assert.IsTrue(ends[1].Contains("odoDeltaM=<missing>"), ends[1]);
+            }
+            finally
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+
+        private sealed class Ams2Run
+        {
+            public readonly AffinityPlugin Plugin = new AffinityPlugin();
+            public readonly PluginManager Manager;
+            public readonly TestStatusData Status = CreateStatus(0, 2000, 100, 50);
+            public GameData Data;
+
+            public Ams2Run()
+            {
+                Manager = CreatePluginManager(Plugin);
+                Data = CreateGameData(Status, Guid.NewGuid());
+                SetMemberValue(Data, "GameName", "Automobilista2");
+            }
+
+            public void Sample(double? km, double position = 100, double speed = 50, int participant = 0, int gameState = 2)
+            {
+                Status.RawData = km.HasValue
+                    ? new { mOdometerKM = km.Value, mViewedParticipantIndex = participant, mGameState = gameState }
+                    : null;
+                SetProperty(Status, "TrackPositionMeters", position);
+                SetProperty(Status, "TrackPositionPercent", position / 2000);
+                SetProperty(Status, "SpeedKmh", speed);
+                Plugin.DataUpdate(Manager, ref Data);
+            }
+        }
+
+        [TestMethod]
+        public void DataUpdate_Ams2PersistsReverseDrivingAndOnlyActualGarageReturnMovement()
+        {
+            string directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            try
+            {
+                using var repository = new AffinitySqliteRepository(Path.Combine(directory, "distance.db"));
+                repository.Initialize();
+                var run = new Ams2Run();
+                SetPrivateField(run.Plugin, "_sqliteRepository", repository);
+                run.Sample(143.897064, 1322.22);
+                Assert.AreEqual(0, run.Plugin.SessionDistanceKm);
+                SetPrivateField(run.Plugin, "_lastSessionSampleUtc", DateTime.UtcNow.AddSeconds(-7));
+                run.Sample(143.958094, 1287.25);
+                Assert.AreEqual(0.06103, run.Plugin.SessionDistanceKm, 0.000001);
+                run.Sample(143.958154, 1298.48, speed: 0);
+                Assert.AreEqual(0.06109, run.Plugin.SessionDistanceKm, 0.000001);
+                Assert.AreEqual($"{0.06109:F2} km", run.Plugin.CurrentSessionDistanceDisplay);
+                Assert.AreEqual(0.06109, (double)run.Manager.GetPropertyValue("AffinityPlugin.Affinity.SessionDistanceKm"), 0.000001);
+                AssertDashboardDistances(run.Manager, 0.06109, 0.06109, 0.06109);
+                var stopped = new GameData();
+                run.Plugin.DataUpdate(run.Manager, ref stopped);
+                var saved = repository.GetPatternSessions(DateTime.UtcNow.AddMinutes(-5), DateTime.UtcNow.AddMinutes(5));
+                Assert.AreEqual(61.09, saved.Single().DistanceMeters, 0.001);
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+
+        [TestMethod]
+        public void DataUpdate_Ams2ReanchorsAfterSessionRestartCarAndTrackChanges()
+        {
+            var run = new Ams2Run();
+            void Segment(double km)
+            {
+                run.Sample(km);
+                Assert.AreEqual(0, run.Plugin.SessionDistanceKm, 0.000001);
+                SetProperty(run.Status, "IsSessionRestart", false);
+                run.Sample(km + 0.002);
+                Assert.AreEqual(0.002, run.Plugin.SessionDistanceKm, 0.000001);
+            }
+            Segment(0);
+            SetMemberValue(run.Data, "SessionId", Guid.NewGuid());
+            Segment(0.004);
+            SetProperty(run.Status, "IsSessionRestart", true);
+            Segment(0.008);
+            SetProperty(run.Status, "CarModel", "Mazda MX-5 (NC)");
+            Segment(0.000068);
+            SetProperty(run.Status, "TrackName", "Silverstone");
+            Segment(6.042898);
+        }
+
+        [TestMethod]
+        public void DataUpdate_Ams2ExcludesInactiveIntervalsAndReanchorsOnPlayerReturn()
+        {
+            var run = new Ams2Run();
+            run.Sample(1);
+            run.Sample(1.002);
+            foreach (string reason in new[] { "garage", "spectator", "replay", "rawReplay", "participant" })
+            {
+                run.Status.IsInGarage = reason == "garage";
+                run.Status.IsSpectator = reason == "spectator";
+                SetMemberValue(run.Data, "GameReplay", reason == "replay");
+                run.Sample(1.003, participant: reason == "participant" ? 1 : 0, gameState: reason == "rawReplay" ? 6 : 2);
+                Assert.IsFalse(run.Plugin.IsTelemetryActive, reason);
+                run.Status.IsInGarage = false;
+                run.Status.IsSpectator = false;
+                SetMemberValue(run.Data, "GameReplay", false);
+                run.Sample(1.004);
+                Assert.AreEqual(0, run.Plugin.SessionDistanceKm, 0.000001, reason);
+                run.Sample(1.006);
+            }
+            Assert.AreEqual(0.012, run.Plugin.CurrentContextDistanceKm, 0.000001);
+        }
+
+        [TestMethod]
+        public void DataUpdate_Ams2IgnoresDiscontinuitiesAndReanchorsWithoutTrackLength()
+        {
+            var run = new Ams2Run();
+            SetProperty(run.Status, "TrackLength", 0.0);
+            run.Sample(0);
+            run.Sample(0.002);
+            run.Sample(0);
+            run.Sample(0.001);
+            run.Sample(35);
+            run.Sample(35.002);
+            foreach (double? invalid in new double?[] { -1, double.NaN, double.PositiveInfinity, double.NegativeInfinity, null })
+            {
+                run.Sample(invalid);
+                run.Sample(35.004);
+            }
+            run.Sample(35.005);
+            Assert.AreEqual(0.006, run.Plugin.SessionDistanceKm, 0.000001);
+            run.Sample(35.005, speed: 0);
+            SetPrivateField(run.Plugin, "_lastSessionSampleUtc", DateTime.UtcNow.AddSeconds(-10));
+            run.Sample(36.005, speed: 0);
+            Assert.AreEqual(0.006, run.Plugin.SessionDistanceKm, 0.000001);
+        }
+
+        [TestMethod]
+        public void DataUpdate_Ams2FallsBackAcrossLineAndRecoversWithoutCountingTheSameMovementTwice()
+        {
+            var run = new Ams2Run();
+            run.Sample(null, 1997);
+            run.Sample(null, 1999);
+            run.Sample(null, 1);
+            run.Sample(5, 3);
+            Assert.AreEqual(0.006, run.Plugin.SessionDistanceKm, 0.000001);
+            run.Sample(5.001, 5);
+            run.Sample(5.001, 7);
+            Assert.AreEqual(0.007, run.Plugin.SessionDistanceKm, 0.000001);
+            run.Sample(5.001, 9);
+            run.Sample(5.001, 11);
+            Assert.AreEqual(0.013, run.Plugin.SessionDistanceKm, 0.000001);
+            run.Sample(5.009, 13);
+            run.Sample(5.011, 12);
+            Assert.AreEqual(0.017, run.Plugin.SessionDistanceKm, 0.000001);
+            run.Sample(null, 14);
+            run.Sample(5.015, 16);
+            run.Sample(5.016, 16);
+            Assert.AreEqual(0.022, run.Plugin.SessionDistanceKm, 0.000001);
+        }
+
+        [TestMethod]
+        public void DataUpdate_Ams2RejectsStationarySnapsAndBriefCounterStalls()
+        {
+            var run = new Ams2Run();
+            run.Sample(0, 100);
+            run.Sample(0, 111.23, speed: 0);
+            run.Sample(null, 122.46, speed: 0);
+            run.Sample(0, 122.46);
+            run.Sample(0, 125);
+            run.Sample(0.003, 126);
+            run.Sample(null, 426);
+            Assert.AreEqual(0.003, run.Plugin.SessionDistanceKm, 0.000001);
+        }
+
+        [TestMethod]
         public void DataUpdate_PublishesAllTimeComboDistanceInBothUnitsAcrossSessions()
         {
             var plugin = new AffinityPlugin();
@@ -1284,6 +1549,9 @@ namespace Affinity.Tests
 
         private sealed class TestStatusData : StatusDataBase
         {
+            public bool IsInGarage { get; set; }
+            public bool IsSpectator { get; set; }
+
             public object RawData { get; set; }
 
             public override object GetRawDataObject()

@@ -173,7 +173,7 @@ namespace Affinity
         }
     }
 
-    internal sealed class Automobilista2Profile : AffinityGameProfileBase
+    internal sealed class Automobilista2Profile : AffinityGameProfileBase, IOdometerProfile
     {
         private const int ObservedReplayGameState = 6;
 
@@ -185,6 +185,80 @@ namespace Affinity
         public override bool CapturesSessionStartTrackPosition => true;
 
         public override bool AcceptsInitialPositionSnap => true;
+
+        private static double? ReadRawOdometerKm(object rawStatus)
+        {
+            AffinityReplayDetector.TryGetMemberValue(rawStatus, "mOdometerKM", out object value);
+            return value is float single ? (double)single : value as double?;
+        }
+
+        public double? ReadOdometerKm(object rawStatus)
+        {
+            double? km = ReadRawOdometerKm(rawStatus);
+            return km >= 0 && !double.IsInfinity(km.Value) ? km : null;
+        }
+
+        public double UpdateOdometerMeters(AffinityOdometerState state, double? km,
+            double forwardMeters, double speedKmh, double elapsedSeconds)
+        {
+            // Allow batched frames and braking between samples. Cap both speed and elapsed
+            // time so a long pause cannot turn a lifetime counter jump into a valid delta.
+            double speed = ValidSpeedKmh(speedKmh);
+            double peakSpeed = Math.Max(speed, ValidSpeedKmh(state.PreviousSpeedKmh));
+            state.PreviousSpeedKmh = speed;
+            double maxDelta = 5.0 + Math.Min(150.0, 2 * peakSpeed / 3.6) * Math.Max(0, Math.Min(10, elapsedSeconds));
+            double movement = speed > 1.0 && forwardMeters > 0 && forwardMeters <= maxDelta
+                ? forwardMeters : 0;
+            double? previousKm = state.PreviousKm;
+            state.PreviousKm = km;
+            if (km.HasValue && km == previousKm)
+            {
+                // A short run of equal readings can simply be odometer rounding. Require
+                // multiple moving frames and five metres before crediting buffered movement.
+                if (state.UsingFallback)
+                {
+                    return movement;
+                }
+
+                bool wasMoving = state.PendingTrackMeters > 0;
+                if (speed <= 1 || forwardMeters > maxDelta)
+                {
+                    state.PendingTrackMeters = 0;
+                }
+                state.PendingTrackMeters += movement;
+                if (movement == 0 || !wasMoving || state.PendingTrackMeters < 5.0)
+                {
+                    return 0;
+                }
+
+                state.UsingFallback = true;
+                return state.PendingTrackMeters;
+            }
+
+            // The recovery interval belongs to the fallback. Discard any native catch-up
+            // and use this reading as the next baseline, even after an invalid sample.
+            bool useTrack = !km.HasValue || !previousKm.HasValue || state.UsingFallback;
+            state.PendingTrackMeters = 0;
+            state.UsingFallback = false;
+            if (useTrack)
+            {
+                return movement;
+            }
+
+            double delta = (km.Value - previousKm.Value) * 1000.0;
+            return delta > 0 && delta <= maxDelta ? delta : 0;
+        }
+
+        private static double ValidSpeedKmh(double speedKmh)
+        {
+            return Math.Abs(speedKmh) <= 540.0 ? Math.Abs(speedKmh) : 0;
+        }
+
+        public override string GetDebugTelemetry(GameReaderCommon.StatusDataBase status)
+        {
+            double? km = ReadRawOdometerKm(AffinityReplayDetector.GetRawStatusDataObject(status));
+            return "mOdometerKM=" + (km?.ToString("F6", System.Globalization.CultureInfo.InvariantCulture) ?? "<missing>");
+        }
 
         public override TelemetryDisposition EvaluateTelemetry(AffinityTelemetryContext context)
         {

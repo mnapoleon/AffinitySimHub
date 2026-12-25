@@ -162,6 +162,22 @@ namespace Affinity
         bool ShouldIgnorePlaceholderSessionStart(AffinityDistanceSampleContext context);
     }
 
+    internal sealed class AffinityOdometerState
+    {
+        public double? PreviousKm;
+        public double PreviousSpeedKmh;
+        public double PendingTrackMeters;
+        public bool UsingFallback;
+    }
+
+    internal interface IOdometerProfile : IAffinityGameProfile
+    {
+        double? ReadOdometerKm(object rawStatus);
+
+        double UpdateOdometerMeters(AffinityOdometerState state, double? km,
+            double forwardMeters, double speedKmh, double elapsedSeconds);
+    }
+
     internal static class AffinityGameName
     {
         public static string Normalize(string gameName)

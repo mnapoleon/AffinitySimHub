@@ -36,13 +36,13 @@ The stored identities remain the telemetry-provided game, car, track, and track-
 
 ## Distance Tracking
 
-Most shipped supported profiles select `StatefulDerived` distance; AC EVO and Richard Burns Rally can use profile-specific counters. Affinity reconstructs the forward path from successive positions within the lap, adjusts real start/finish wraps by one track length, and adds only positive session-distance deltas to the current bucket. The lap counter remains available for profile decisions and RaceRoom's guarded distance floor, but it is not stored as a cumulative total.
+Most shipped profiles use `StatefulDerived` distance. AC EVO, Automobilista 2 and Richard Burns Rally can use profile-specific counters. For derived distance, Affinity reconstructs the forward path from successive positions within the lap and adjusts start/finish wraps by one track length. Only positive session-distance changes enter the current bucket. The lap counter remains available for profile decisions and RaceRoom's guarded distance floor, but it is not stored as a cumulative total.
 
 High-level flow:
 
 1. Resolve the profile and classify the sample before integration.
 2. Establish plugin-owned session, origin, track-position, and lap-counter state.
-3. Update stateful derived distance, using profile capabilities and line-wrap decisions.
+3. Update the selected counter or derived distance, applying the profile's fallback and line-wrap rules.
 4. Ask the profile about lap anomalies at the appropriate pre- and post-distance stages.
 5. Add only an accepted positive delta to the bucket.
 
@@ -94,7 +94,7 @@ Shared rules for all ten supported profiles:
 
 - profile-selected distance source
 - shared replay classification
-- forward-only delta accumulation and reset/wrap protections orchestrated by the plugin
+- positive distance accumulation and reset/wrap protections orchestrated by the plugin
 - raw persisted game and track identities; car identities are resolved by the game profile before storage (default: normalized SimHub car name); profile track display values are transient
 
 The engine still contains internal automatic and raw-`SessionOdo` source machinery for compatibility and focused tests, but no shipped supported profile selects it. Unknown games resolve to an unsupported fallback, are rejected before session distance begins, and are not automatically tracked.
@@ -106,7 +106,7 @@ The engine still contains internal automatic and raw-`SessionOdo` source machine
 | Assetto Corsa (`assettocorsa`) | Uses the plugin-loaded classic AC track map; duplicates the full track display into both circuit columns. | Shared stateful behavior; no profile-specific anomaly decision. |
 | Assetto Corsa Competizione (`assettocorsacompetizione`) | Duplicates the full track display into both circuit columns; can promote a compact track code to a longer descriptive context in the same session. | Shared stateful behavior; no profile-specific anomaly decision. |
 | Assetto Corsa EVO (`assettocorsaevo`) | Uses default circuit/layout splitting and does not use the classic AC track map. | Prefers the raw `Graphics.current_km` counter; stateful derived fallback if unavailable at session start. |
-| Automobilista 2 (`automobilista2`) | After shared replay checks, rejects garage, spectator, raw `mGameState=6`, and a raw `mViewedParticipantIndex` that differs from the plugin-owned learned player index. | Captures the session-start position and accepts the simulator's initial-position movement instead of treating it as a false snap. |
+| Automobilista 2 (`automobilista2`) | After shared replay checks, rejects garage, spectator, raw `mGameState=6`, and a raw `mViewedParticipantIndex` that differs from the plugin-owned learned player index. | Uses the native `mOdometerKM` counter with a forward track-position fallback for missing or stalled readings. |
 | iRacing (`iracing`) | Uses shared replay checks, including the raw and nested `IsReplayPlaying` probes; splits on `-` and title-cases the circuit name while preserving `GP`. | Ignores a transient stopped-car reset to zero laps and zero position after material progress. |
 | Le Mans Ultimate (`lmu`) | Prefers the native player vehicle model when exposed by the raw payload; otherwise retains the existing SimHub car name. Waits for reliable car/track context instead of tracking missing or `Unknown` values; duplicates the full track display into both circuit columns. `Le Mans Ultimate` is logo-only and does not broaden runtime matching beyond `LMU`. | Ignores qualifying low-speed exit-line lap increments and placeholder session starts after exit/reset telemetry. |
 | Project Motor Racing (`projectmotorracing`) | Uses shared telemetry and default display behavior. | Captures the session-start position, uses the stationary startup anchor, and accepts initial-position movement. |
@@ -115,6 +115,16 @@ The engine still contains internal automatic and raw-`SessionOdo` source machine
 | Richard Burns Rally (`rbr`) | Uses the raw car model and stage name; duplicates the stage name into both circuit columns. Rejects replay and explicitly inactive telemetry, and waits for known car/stage and a valid counter. | Uses positive changes in SimHub's `StintOdo` (metres), with the shared profile-counter reset behavior. Does not wrap stage positions or fall back to derived distance. |
 
 All alias matching removes non-alphanumeric characters and ignores case. Profile settings keys are also used for per-game debug settings and log filenames, but do not replace stored game names.
+
+### Automobilista 2 distance
+
+AMS2 can retain mileage for each car across tracks and game restarts. Affinity uses the first valid active player reading of `DataCorePlugin.GameRawData.mOdometerKM` as a baseline. A new session ID, restart, car or track change, or return from excluded telemetry starts a fresh baseline. These rules apply to both standard and mod cars. The change leaves historical rows untouched.
+
+- Each accepted increase in kilometres adds 1,000 times that change in metres. Track position may decrease while the player reverses. A garage return that shifts track position by 11.23 m while the odometer advances 0.06 m adds only 0.06 m.
+- Zero is valid. A decrease or implausible increase establishes a new baseline without adding distance. To allow for batched frames, the upper bound is 5 m plus twice the higher speed of the two samples multiplied by elapsed time. The speed term after doubling is capped at 150 m/s and elapsed time at 10 seconds.
+- Missing, negative or non-finite readings allow a fallback to forward track movement, including line wraps. The car must be moving faster than 1 km/h and the position change must pass the same distance bound. The plugin keeps track position current even while the odometer works.
+- Repeated equal readings trigger fallback only after at least two moving samples cover at least 5 m. Until then Affinity holds that movement in reserve. If the counter advances sooner, only its change counts. Once fallback begins, Affinity credits the buffered movement once.
+- The first returning reading after missing data or a confirmed stall sets a new baseline. Only the fallback can contribute to that interval, so a delayed counter increase cannot count the same travel twice. Reverse movement requires a working native counter.
 
 ### Richard Burns Rally evidence and source choice
 
@@ -262,6 +272,23 @@ It records:
 - selected raw game-state fields for games with targeted guards
 - reset and wrap events
 - RaceRoom's diagnostic speed integral, raw `Player.GameSimulationTicks` freshness sequence, freshness availability, and whether the NLS lap-counter floor has been disabled for the active segment
+
+### Automobilista 2 odometer comparison
+
+With AMS2 logging enabled, snapshots include the raw `mOdometerKM` value in kilometres. Affinity compares raw counter changes with accepted session distance across every active player update, including frames between logged snapshots. Logging can be turned off independently of distance tracking.
+
+Look for `reason=session-end` in `Affinity.distance.debug.automobilista2.log`. Each line identifies the car, track, SimHub session ID and Affinity session UID. A garage return, replay, car or track change, restart or game exit ends the current comparison. Ignored frames never supply its endpoints.
+
+| Field | Meaning |
+| --- | --- |
+| `odoFirstKm`, `odoLastKm` | First and last valid odometer readings. Zero is valid. Missing, negative and non-finite readings are excluded. |
+| `odoSamples`, `odoDrops` | Valid sample count and number of decreases between valid readings. A decrease can indicate a reset. |
+| `sessM` | Full Affinity session distance in metres. |
+| `affinityFirstM`, `affinityLastM` | Affinity session distances at the first and last valid odometer readings. |
+| `odoDeltaM`, `affinityDeltaM` | Signed distance changes over that same interval in metres. Fewer than two valid readings produce `odoDeltaM=<missing>`. |
+| `odoMinusAffinityM` | Odometer change minus Affinity change. A positive value means the odometer recorded more distance. |
+
+To test whether the counter follows a vehicle, drive car A, switch to car B, then return to A on another track. Compare A's previous `odoLastKm` with its next `odoFirstKm`. Repeat after restarting AMS2 to check whether the reading persists.
 
 ## Extending Game Support
 

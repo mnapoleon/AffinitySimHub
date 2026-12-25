@@ -109,7 +109,7 @@ Profiles do not canonicalize persistence identities. The telemetry-provided `Gam
 
 ### Distance tracking
 
-Affinity does not blindly trust one telemetry source for every game. The resolved profile selects the distance mode for each session; the plugin establishes the origin and then adds only accepted positive forward deltas to the active bucket.
+The game profile selects the distance source for each session. Affinity establishes a baseline and adds accepted increases to the active bucket.
 
 The distance engine retains support for these internal session sources:
 
@@ -121,6 +121,8 @@ The distance engine retains support for these internal session sources:
 AC EVO uses raw `Graphics.current_km` when a valid reading is available at session start, including zero. Affinity accumulates positive changes in the counter and re-anchors after a decrease, so garage returns and session restarts do not erase previously recorded distance. Missing or invalid samples during a counter-based session cause a new baseline on the next valid sample; distance during that gap is not estimated. If the counter is unavailable at session start, that session uses stateful derived distance instead. The source does not switch mid-session, avoiding double counting. Replays remain subject to the normal replay filter.
 
 Richard Burns Rally uses SimHub's metric `StintOdo` as a profile counter, so reverse movement and unfinished attempts count without interpreting a stage restart as a circuit lap. Invalid counter readings suspend tracking until a fresh baseline is available. Live RSF validation confirmed cumulative mileage across a relaunch and a completed 6.2 km stage that recorded approximately 6.50 km of driving. This supports the distance units; it is not a precision calibration.
+
+Automobilista 2 uses changes in the native `mOdometerKM` counter, including distance driven in reverse. Each active session starts from a fresh baseline, so existing vehicle mileage stays out of Affinity totals. If the counter is missing or stops changing while the car moves, Affinity can use forward track movement until the counter recovers. Standard and mod cars follow the same rules. Optional debug logs compare native and recorded distances at session end.
 
 Other shipped supported profiles select stateful derived distance. Affinity integrates forward track-position movement across line wraps and applies profile decisions for simulator-specific anomalies instead of relying on raw `SessionOdo`.
 

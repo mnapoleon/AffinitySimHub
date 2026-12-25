@@ -1,4 +1,5 @@
 using System;
+using System.Text;
 
 namespace Affinity
 {
@@ -10,6 +11,24 @@ namespace Affinity
         private double _lastKm;
         private double _firstSessionMeters;
         private double _lastSessionMeters;
+        private StringBuilder _pendingRejections;
+
+        // Capture the decision at frame time, then batch it with the next snapshot or session end.
+        public void RecordRejection(DateTime utc, Guid sessionId, string sessionUid, AffinityOdometerRejection rejected,
+            double creditedMeters, double previousSpeedKmh, double speedKmh, double elapsedSeconds, string rawState)
+        {
+            double attemptedMeters = (rejected.CurrentKm - rejected.PreviousKm) * 1000.0;
+            _pendingRejections ??= new StringBuilder();
+            _pendingRejections.AppendLine(FormattableString.Invariant(
+                $"{utc:o} reason=odometer-rejected sessionId={sessionId} sessionUid={sessionUid} cause={rejected.Cause} odoPreviousKm={rejected.PreviousKm:F6} odoCurrentKm={rejected.CurrentKm:F6} attemptedM={attemptedMeters:F3} limitM={rejected.LimitMeters:F3} creditedM={creditedMeters:F3} previousSpeedKmh={previousSpeedKmh:F2} speedKmh={speedKmh:F2} elapsedMs={elapsedSeconds * 1000:F3} rawExtra=\"{rawState}\""));
+        }
+
+        public string DrainRejections()
+        {
+            string lines = _pendingRejections?.ToString();
+            _pendingRejections = null;
+            return lines;
+        }
 
         public void Observe(double? odometerKm, double sessionMeters)
         {

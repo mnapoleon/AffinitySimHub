@@ -155,6 +155,82 @@ namespace Affinity.Tests
         }
 
         [TestMethod]
+        public void DataUpdate_Ams2LogsEachRejectedIncreaseBetweenSnapshotsWithoutChangingDistance()
+        {
+            string directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            try
+            {
+                var run = new Ams2Run();
+                run.Plugin.Settings.EnableDebugLogging = true;
+                run.Plugin.Settings.GameDebugLogging["automobilista2"] = true;
+                SetPrivateField(run.Plugin, "_debugLogPath", Path.Combine(directory, "debug.log"));
+                run.Sample(15.410, speed: 0);
+                run.Sample(15.411, speed: 0);
+                run.Sample(15.42152, speed: 0, gameState: 4);
+                run.Sample(15.430, speed: 0);
+                SetPrivateField(run.Plugin, "_lastTelemetryDebugLogUtc", DateTime.MinValue);
+                run.Sample(15.431, speed: 0);
+                Assert.AreEqual(0.002, run.Plugin.SessionDistanceKm, 0.000001);
+
+                string[] rejects = File.ReadAllLines(Path.Combine(directory, "debug.automobilista2.log"))
+                    .Where(line => line.Contains("reason=odometer-rejected")).ToArray();
+                Assert.AreEqual(2, rejects.Length);
+                Assert.IsTrue(rejects[0].Contains("cause=above-limit"), rejects[0]);
+                Assert.IsTrue(rejects[0].Contains("odoPreviousKm=15.411000"), rejects[0]);
+                Assert.IsTrue(rejects[0].Contains("odoCurrentKm=15.421520"), rejects[0]);
+                Assert.IsTrue(rejects[0].Contains("attemptedM=10.520"), rejects[0]);
+                Assert.IsTrue(rejects[0].Contains("limitM=5.000"), rejects[0]);
+                Assert.IsTrue(rejects[0].Contains("speedKmh=0.00"), rejects[0]);
+                Assert.IsTrue(rejects[0].Contains("elapsedMs="), rejects[0]);
+                Assert.IsTrue(rejects[0].Contains("mGameState=4"), rejects[0]);
+                Assert.IsTrue(rejects[0].Contains("sessionId=" + run.Data.SessionId), rejects[0]);
+                Assert.IsTrue(rejects[1].Contains("attemptedM=8.480"), rejects[1]);
+                Assert.IsTrue(rejects[1].Contains("mGameState=2"), rejects[1]);
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+
+        [TestMethod]
+        public void DataUpdate_Ams2LogsFallbackRecoveryOnlyWhenEnabled()
+        {
+            string directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            try
+            {
+                var run = new Ams2Run();
+                SetPrivateField(run.Plugin, "_debugLogPath", Path.Combine(directory, "debug.log"));
+                run.Plugin.Settings.EnableDebugLogging = true;
+                run.Plugin.Settings.GameDebugLogging["automobilista2"] = false;
+                run.Sample(0, speed: 0);
+                run.Sample(1, speed: 0);
+                string path = Path.Combine(directory, "debug.automobilista2.log");
+                Assert.IsFalse(File.Exists(path));
+
+                run.Plugin.Settings.GameDebugLogging["automobilista2"] = true;
+                run.Sample(1, 103);
+                run.Sample(1, 106);
+                SetPrivateField(run.Plugin, "_lastTelemetryDebugLogUtc", DateTime.UtcNow);
+                run.Sample(1.008, 108);
+                Assert.AreEqual(0.008, run.Plugin.SessionDistanceKm, 0.000001);
+                var stopped = new GameData();
+                run.Plugin.DataUpdate(run.Manager, ref stopped);
+                string line = File.ReadAllLines(path).Single(l => l.Contains("reason=odometer-rejected"));
+                Assert.IsTrue(line.Contains("cause=fallback-recovery"), line);
+                Assert.IsTrue(line.Contains("attemptedM=8.000"), line);
+                Assert.IsTrue(line.Contains("creditedM=2.000"), line);
+                Assert.IsTrue(line.Contains("speedKmh=50.00"), line);
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+
+        [TestMethod]
         public void DataUpdate_Ams2PersistsReverseDrivingAndOnlyActualGarageReturnMovement()
         {
             string directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));

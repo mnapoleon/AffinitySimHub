@@ -897,9 +897,19 @@ namespace Affinity
                         // Keep the fallback aligned on every frame, even when the counter is healthy.
                         double previousTrackMeters = _sessionStatefulAbsoluteMeters;
                         UpdateStatefulDerivedAbsoluteSessionDistanceMeters(profile, data.NewData, trackLengthMeters);
-                        _profileCounterSessionMeters += odometerProfile.UpdateOdometerMeters(
+                        double previousSpeedKmh = _odometerState.PreviousSpeedKmh;
+                        double elapsedSeconds = (now - previousSampleUtc).TotalSeconds;
+                        double creditedMeters = odometerProfile.UpdateOdometerMeters(
                             _odometerState, odometerKm, _sessionStatefulAbsoluteMeters - previousTrackMeters,
-                            data.NewData.SpeedKmh, (now - previousSampleUtc).TotalSeconds);
+                            data.NewData.SpeedKmh, elapsedSeconds, out AffinityOdometerRejection? rejection);
+                        _profileCounterSessionMeters += creditedMeters;
+                        if (shouldDebugTelemetry && rejection.HasValue)
+                        {
+                            _debugOdometer ??= new AffinityOdometerComparison();
+                            _debugOdometer.RecordRejection(now, sessionId, _activeStorageSessionUid, rejection.Value,
+                                creditedMeters, previousSpeedKmh, data.NewData.SpeedKmh, elapsedSeconds,
+                                GetDebugMemberValues(rawStatus, RawDataDebugMemberNames));
+                        }
                         absoluteSessionMeters = _profileCounterSessionMeters;
                     }
                     else if (_sessionDistanceSource == SessionDistanceSource.ProfileCounter)
@@ -2061,7 +2071,7 @@ namespace Affinity
 
                 string line = FormattableString.Invariant(
                     $"{DateTime.UtcNow:o} reason=session-end game=\"{CurrentGameName}\" car=\"{CurrentCarModel}\" track=\"{CurrentTrackNameWithConfig}\" sessionId={_activeSessionId} sessionUid={_activeStorageSessionUid} sessM={SessionDistanceKm * MetersPerKilometer:F2}");
-                AppendDebugLine(path, line + " " + comparison.FormatSummary());
+                AppendDebugLine(path, comparison.DrainRejections() + line + " " + comparison.FormatSummary());
             }
             catch (Exception ex)
             {
@@ -2171,6 +2181,10 @@ namespace Affinity
                 if (!string.IsNullOrEmpty(profileDebugTelemetry))
                 {
                     line += " " + profileDebugTelemetry;
+                }
+                if (profile is IOdometerProfile && _debugOdometer != null)
+                {
+                    line = _debugOdometer.DrainRejections() + line;
                 }
                 AppendDebugLine(debugLogPath, line);
             }

@@ -199,8 +199,9 @@ namespace Affinity
         }
 
         public double UpdateOdometerMeters(AffinityOdometerState state, double? km,
-            double forwardMeters, double speedKmh, double elapsedSeconds)
+            double forwardMeters, double speedKmh, double elapsedSeconds, out AffinityOdometerRejection? rejection)
         {
+            rejection = null;
             // Allow batched frames and braking between samples. Cap both speed and elapsed
             // time so a long pause cannot turn a lifetime counter jump into a valid delta.
             double speed = ValidSpeedKmh(speedKmh);
@@ -242,10 +243,18 @@ namespace Affinity
             state.UsingFallback = false;
             if (useTrack)
             {
+                if (km > previousKm)
+                {
+                    rejection = new AffinityOdometerRejection("fallback-recovery", previousKm.Value, km.Value, maxDelta);
+                }
                 return movement;
             }
 
             double delta = (km.Value - previousKm.Value) * 1000.0;
+            if (delta > maxDelta)
+            {
+                rejection = new AffinityOdometerRejection("above-limit", previousKm.Value, km.Value, maxDelta);
+            }
             return delta > 0 && delta <= maxDelta ? delta : 0;
         }
 

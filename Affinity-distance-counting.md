@@ -277,6 +277,12 @@ It records:
 
 With AMS2 logging enabled, snapshots include the raw `mOdometerKM` value in kilometres. Affinity compares raw counter changes with accepted session distance across every active player update, including frames between logged snapshots. Logging can be turned off independently of distance tracking.
 
+Search for `reason=odometer-rejected` to investigate an increase that Affinity skipped. Each line carries the UTC time of the decision and both session IDs. Affinity writes these lines with the next snapshot or session summary, so several decisions can appear between snapshots.
+
+- `cause=above-limit` means the increase exceeded the distance allowed for that update. Compare `attemptedM` with `limitM`.
+- `cause=fallback-recovery` means the odometer resumed after a stall. Affinity used track movement for this interval to avoid counting the same distance twice. `creditedM` shows how much distance the update added.
+- `odoPreviousKm` and `odoCurrentKm` show the two native readings. `previousSpeedKmh`, `speedKmh`, `elapsedMs` and the raw game state help identify what happened around a pause or garage return.
+
 Look for `reason=session-end` in `Affinity.distance.debug.automobilista2.log`. Each line identifies the car, track, SimHub session ID and Affinity session UID. A garage return, replay, car or track change, restart or game exit ends the current comparison. Ignored frames never supply its endpoints.
 
 | Field | Meaning |

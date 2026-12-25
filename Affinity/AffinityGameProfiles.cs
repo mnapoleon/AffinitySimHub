@@ -170,12 +170,28 @@ namespace Affinity
         public bool UsingFallback;
     }
 
+    internal readonly struct AffinityOdometerRejection
+    {
+        public AffinityOdometerRejection(string cause, double previousKm, double currentKm, double limitMeters)
+        {
+            Cause = cause;
+            PreviousKm = previousKm;
+            CurrentKm = currentKm;
+            LimitMeters = limitMeters;
+        }
+
+        public string Cause { get; }
+        public double PreviousKm { get; }
+        public double CurrentKm { get; }
+        public double LimitMeters { get; }
+    }
+
     internal interface IOdometerProfile : IAffinityGameProfile
     {
         double? ReadOdometerKm(object rawStatus);
 
         double UpdateOdometerMeters(AffinityOdometerState state, double? km,
-            double forwardMeters, double speedKmh, double elapsedSeconds);
+            double forwardMeters, double speedKmh, double elapsedSeconds, out AffinityOdometerRejection? rejection);
     }
 
     internal static class AffinityGameName

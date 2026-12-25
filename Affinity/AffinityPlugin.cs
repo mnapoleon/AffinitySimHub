@@ -117,6 +117,8 @@ namespace Affinity
         private readonly AffinityGameProfileRegistry _gameProfiles = DefaultGameProfiles;
         private readonly AffinityGameRuntimeState _gameRuntimeState = new AffinityGameRuntimeState();
         private readonly AffinitySpeedDistance _debugSpeedDistance = new AffinitySpeedDistance();
+        private AffinityOdometerComparison _debugOdometer;
+        private AffinityOdometerState _odometerState;
         private bool _lapCounterDistanceFloorDisabled;
         private double _sessionLapCounterDistanceBaselineMeters;
         private double _profileCounterLastMeters = -1.0;
@@ -458,7 +460,8 @@ namespace Affinity
             get => _currentContextDistanceKm;
             private set
             {
-                if (Math.Abs(_currentContextDistanceKm - value) < 0.0001)
+                if (_currentContextDistanceKm == value ||
+                    (_odometerState == null && Math.Abs(_currentContextDistanceKm - value) < 0.0001))
                 {
                     return;
                 }
@@ -475,7 +478,8 @@ namespace Affinity
             get => _sessionDistanceKm;
             private set
             {
-                if (Math.Abs(_sessionDistanceKm - value) < 0.0001)
+                if (_sessionDistanceKm == value ||
+                    (_odometerState == null && Math.Abs(_sessionDistanceKm - value) < 0.0001))
                 {
                     return;
                 }
@@ -729,6 +733,7 @@ namespace Affinity
                 double absoluteSessionMeters = -1.0;
                 int completedLaps = Math.Max(0, data.NewData.CompletedLaps);
                 bool shouldDebugTelemetry = ShouldDebugTelemetry(profile);
+                DateTime previousSampleUtc = _lastSessionSampleUtc;
                 bool bucketTimeUpdated = AccumulateActiveSessionTime(now);
 
                 bool activeContextChanged =
@@ -746,9 +751,12 @@ namespace Affinity
                     _debugSpeedDistance.Reset();
                 }
 
+                var odometerProfile = profile as IOdometerProfile;
+                object rawStatus = shouldDebugTelemetry || odometerProfile != null
+                    ? AffinityReplayDetector.GetRawStatusDataObject(data.NewData) : null;
+                double? odometerKm = odometerProfile?.ReadOdometerKm(rawStatus);
                 if (shouldDebugTelemetry)
                 {
-                    object rawStatus = AffinityReplayDetector.GetRawStatusDataObject(data.NewData);
                     bool paused = AffinityReplayDetector.TryGetIntegerMemberValue(rawStatus, "GamePaused", out int gamePaused) && gamePaused == 1;
                     long? sampleSequence = profile.TryGetTelemetrySampleSequence(data.NewData, out long resolvedSampleSequence)
                         ? (long?)resolvedSampleSequence
@@ -804,6 +812,12 @@ namespace Affinity
                     _activeSessionStartedUtc = now;
                     _lapCounterDistanceFloorDisabled = false;
                     _sessionDistanceSource = ResolveSessionDistanceSource(profile, data.NewData);
+                    _odometerState = odometerProfile == null ? null : new AffinityOdometerState
+                    {
+                        PreviousKm = odometerKm,
+                        PreviousSpeedKmh = data.NewData.SpeedKmh,
+                        WasPaused = data.GamePaused
+                    };
                     _profileCounterSessionMeters = 0.0;
                     _profileCounterLastMeters = _sessionDistanceSource == SessionDistanceSource.ProfileCounter &&
                         profile.TryGetDistanceCounterMeters(data.NewData, out double initialCounterMeters)
@@ -886,7 +900,27 @@ namespace Affinity
                         return;
                     }
 
-                    if (_sessionDistanceSource == SessionDistanceSource.ProfileCounter)
+                    if (odometerProfile != null)
+                    {
+                        // Keep the fallback aligned on every frame, even when the counter is healthy.
+                        double previousTrackMeters = _sessionStatefulAbsoluteMeters;
+                        UpdateStatefulDerivedAbsoluteSessionDistanceMeters(profile, data.NewData, trackLengthMeters);
+                        double previousSpeedKmh = _odometerState.PreviousSpeedKmh;
+                        double elapsedSeconds = (now - previousSampleUtc).TotalSeconds;
+                        double creditedMeters = odometerProfile.UpdateOdometerMeters(
+                            _odometerState, odometerKm, _sessionStatefulAbsoluteMeters - previousTrackMeters,
+                            data.NewData.SpeedKmh, elapsedSeconds, data.GamePaused, out AffinityOdometerDecision? decision);
+                        _profileCounterSessionMeters += creditedMeters;
+                        if (shouldDebugTelemetry && decision.HasValue)
+                        {
+                            _debugOdometer ??= new AffinityOdometerComparison();
+                            _debugOdometer.RecordDecision(now, sessionId, _activeStorageSessionUid, decision.Value,
+                                creditedMeters, previousSpeedKmh, data.NewData.SpeedKmh, elapsedSeconds,
+                                GetDebugMemberValues(rawStatus, RawDataDebugMemberNames));
+                        }
+                        absoluteSessionMeters = _profileCounterSessionMeters;
+                    }
+                    else if (_sessionDistanceSource == SessionDistanceSource.ProfileCounter)
                     {
                         absoluteSessionMeters = UpdateProfileCounterDistance(profile, data.NewData);
                     }
@@ -1085,6 +1119,7 @@ namespace Affinity
                     }
                 }
 
+                ObserveDebugOdometer(profile, shouldDebugTelemetry, odometerKm);
                 if (bucketTimeUpdated)
                 {
                     RefreshLiveSummariesIfNeeded(force: false);
@@ -1881,7 +1916,7 @@ namespace Affinity
 
         private SessionDistanceSource ResolveSessionDistanceSource(IAffinityGameProfile profile, StatusDataBase status)
         {
-            if (profile != null && profile.TryGetDistanceCounterMeters(status, out _))
+            if (profile is IOdometerProfile || (profile != null && profile.TryGetDistanceCounterMeters(status, out _)))
             {
                 return SessionDistanceSource.ProfileCounter;
             }
@@ -2019,6 +2054,50 @@ namespace Affinity
             return true;
         }
 
+        private void ObserveDebugOdometer(IAffinityGameProfile profile, bool enabled, double? km)
+        {
+            if (!enabled || !(profile is IOdometerProfile))
+            {
+                _debugOdometer = null;
+                return;
+            }
+
+            _debugOdometer ??= new AffinityOdometerComparison();
+            _debugOdometer.Observe(km, SessionDistanceKm * MetersPerKilometer);
+        }
+
+        private void LogOdometerSummary(AffinityOdometerComparison comparison)
+        {
+            try
+            {
+                IAffinityGameProfile profile = _gameProfiles.Resolve(CurrentGameName);
+                string path = GetDebugLogPathForSettingsKey(profile.SettingsKey);
+                if (!ShouldDebugTelemetry(profile) || string.IsNullOrWhiteSpace(path))
+                {
+                    return;
+                }
+
+                string line = FormattableString.Invariant(
+                    $"{DateTime.UtcNow:o} reason=session-end game=\"{CurrentGameName}\" car=\"{CurrentCarModel}\" track=\"{CurrentTrackNameWithConfig}\" sessionId={_activeSessionId} sessionUid={_activeStorageSessionUid} sessM={SessionDistanceKm * MetersPerKilometer:F2}");
+                AppendDebugLine(path, comparison.DrainDecisions() + line + " " + comparison.FormatSummary());
+            }
+            catch (Exception ex)
+            {
+                SimHub.Logging.Current.Warn($"Affinity - Failed to write odometer summary: {ex.Message}");
+            }
+        }
+
+        private static void AppendDebugLine(string path, string line)
+        {
+            string directory = Path.GetDirectoryName(path);
+            if (!string.IsNullOrWhiteSpace(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            File.AppendAllText(path, line + Environment.NewLine, Encoding.UTF8);
+        }
+
         private void LogTelemetryDebugSnapshot(
             string reason,
             GameData data,
@@ -2039,12 +2118,6 @@ namespace Affinity
                 if (string.IsNullOrWhiteSpace(debugLogPath) || status == null || !ShouldDebugTelemetry(profile))
                 {
                     return;
-                }
-
-                string directory = Path.GetDirectoryName(debugLogPath);
-                if (!string.IsNullOrWhiteSpace(directory))
-                {
-                    Directory.CreateDirectory(directory);
                 }
 
                 double trackLengthMeters = status.TrackLength > 0.0 ? status.TrackLength : status.ReportedTrackLength;
@@ -2117,7 +2190,11 @@ namespace Affinity
                 {
                     line += " " + profileDebugTelemetry;
                 }
-                File.AppendAllText(debugLogPath, line + Environment.NewLine, Encoding.UTF8);
+                if (profile is IOdometerProfile)
+                {
+                    line = _debugOdometer?.DrainDecisions() + line + " gamePaused=" + data.GamePaused;
+                }
+                AppendDebugLine(debugLogPath, line);
             }
             catch (Exception ex)
             {
@@ -2365,6 +2442,7 @@ namespace Affinity
             _lastSessionSampleUtc = DateTime.MinValue;
             SessionDistanceKm = 0.0;
             CurrentContextDistanceKm = clearContext ? 0.0 : CurrentContextDistanceKm;
+            _odometerState = null;
             CurrentContextUsedTime = clearContext ? 0.0 : CurrentContextUsedTime;
         }
 
@@ -2632,6 +2710,12 @@ namespace Affinity
 
         private void FinalizeActiveSession(bool refreshSummaries)
         {
+            if (_debugOdometer != null)
+            {
+                LogOdometerSummary(_debugOdometer);
+                _debugOdometer = null;
+            }
+
             if (string.IsNullOrWhiteSpace(_activeStorageSessionUid) ||
                 _activeSessionStartedUtc == DateTime.MinValue ||
                 _sqliteRepository == null)

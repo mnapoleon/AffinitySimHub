@@ -176,6 +176,43 @@ namespace Affinity
         bool ShouldIgnorePlaceholderSessionStart(AffinityDistanceSampleContext context);
     }
 
+    internal sealed class AffinityOdometerState
+    {
+        public double? PreviousKm;
+        public double PreviousSpeedKmh;
+        public double PendingTrackMeters;
+        public bool UsingFallback;
+        public bool WasPaused;
+        public double? SecondsSinceResume;
+    }
+
+    internal readonly struct AffinityOdometerDecision
+    {
+        public AffinityOdometerDecision(string cause, double previousKm, double currentKm, double limitMeters,
+            double? recoveryLimitMeters = null)
+        {
+            Cause = cause;
+            PreviousKm = previousKm;
+            CurrentKm = currentKm;
+            LimitMeters = limitMeters;
+            RecoveryLimitMeters = recoveryLimitMeters;
+        }
+
+        public string Cause { get; }
+        public double PreviousKm { get; }
+        public double CurrentKm { get; }
+        public double LimitMeters { get; }
+        public double? RecoveryLimitMeters { get; }
+    }
+
+    internal interface IOdometerProfile : IAffinityGameProfile
+    {
+        double? ReadOdometerKm(object rawStatus);
+
+        double UpdateOdometerMeters(AffinityOdometerState state, double? km,
+            double forwardMeters, double speedKmh, double elapsedSeconds, bool paused, out AffinityOdometerDecision? decision);
+    }
+
     internal static class AffinityGameName
     {
         public static string Normalize(string gameName)

@@ -173,9 +173,11 @@ namespace Affinity
         }
     }
 
-    internal sealed class Automobilista2Profile : AffinityGameProfileBase
+    internal sealed class Automobilista2Profile : AffinityGameProfileBase, IOdometerProfile
     {
         private const int ObservedReplayGameState = 6;
+        private const double ResumeWindowSeconds = 0.4;
+        private const double MaxResumeTravelSeconds = 0.3;
 
         public Automobilista2Profile()
             : base("automobilista2", "Automobilista 2", "1066890.jpg", "Automobilista2")
@@ -185,6 +187,114 @@ namespace Affinity
         public override bool CapturesSessionStartTrackPosition => true;
 
         public override bool AcceptsInitialPositionSnap => true;
+
+        private static double? ReadRawOdometerKm(object rawStatus)
+        {
+            AffinityReplayDetector.TryGetMemberValue(rawStatus, "mOdometerKM", out object value);
+            return value is float single ? (double)single : value as double?;
+        }
+
+        public double? ReadOdometerKm(object rawStatus)
+        {
+            double? km = ReadRawOdometerKm(rawStatus);
+            return km >= 0 && !double.IsInfinity(km.Value) ? km : null;
+        }
+
+        public double UpdateOdometerMeters(AffinityOdometerState state, double? km,
+            double forwardMeters, double speedKmh, double elapsedSeconds, bool paused, out AffinityOdometerDecision? decision)
+        {
+            decision = null;
+            // Allow batched frames and braking between samples. Cap both speed and elapsed
+            // time so a long pause cannot turn a lifetime counter jump into a valid delta.
+            double speed = ValidSpeedKmh(speedKmh);
+            double previousSpeed = ValidSpeedKmh(state.PreviousSpeedKmh);
+            double peakSpeed = Math.Max(speed, previousSpeed);
+            state.PreviousSpeedKmh = speed;
+            double maxDelta = 5.0 + Math.Min(150.0, 2 * peakSpeed / 3.6) * Math.Max(0, Math.Min(10, elapsedSeconds));
+            double movement = speed > 1.0 && forwardMeters > 0 && forwardMeters <= maxDelta
+                ? forwardMeters : 0;
+            double? previousKm = state.PreviousKm;
+            state.PreviousKm = km;
+
+            // SimHub keeps updating while paused. Only count time since the first unpaused frame.
+            state.SecondsSinceResume = state.WasPaused ? 0.0 : state.SecondsSinceResume + elapsedSeconds;
+            state.WasPaused = paused;
+            if (paused || elapsedSeconds < 0 || state.SecondsSinceResume > ResumeWindowSeconds ||
+                !km.HasValue || !previousKm.HasValue || km < previousKm || state.UsingFallback || speed <= 1.0)
+            {
+                state.SecondsSinceResume = null;
+            }
+
+            if (km.HasValue && km == previousKm)
+            {
+                // A short run of equal readings can simply be odometer rounding. Require
+                // multiple moving frames and five metres before crediting buffered movement.
+                if (state.UsingFallback)
+                {
+                    return movement;
+                }
+
+                bool wasMoving = state.PendingTrackMeters > 0;
+                if (speed <= 1 || forwardMeters > maxDelta)
+                {
+                    state.PendingTrackMeters = 0;
+                }
+                state.PendingTrackMeters += movement;
+                if (movement == 0 || !wasMoving || state.PendingTrackMeters < 5.0)
+                {
+                    return 0;
+                }
+
+                state.UsingFallback = true;
+                return state.PendingTrackMeters;
+            }
+
+            // The recovery interval belongs to the fallback. Discard any native catch-up
+            // and use this reading as the next baseline, even after an invalid sample.
+            bool useTrack = !km.HasValue || !previousKm.HasValue || state.UsingFallback;
+            state.PendingTrackMeters = 0;
+            state.UsingFallback = false;
+            if (useTrack)
+            {
+                if (km > previousKm)
+                {
+                    decision = new AffinityOdometerDecision("fallback-recovery", previousKm.Value, km.Value, maxDelta);
+                }
+                return movement;
+            }
+
+            double delta = (km.Value - previousKm.Value) * 1000.0;
+            if (delta > maxDelta)
+            {
+                // At Indianapolis AMS2 delivered about 267 ms of movement in one frame.
+                // Allow one batch, bounded by the slower speed and a small timing tolerance.
+                if (state.SecondsSinceResume is double sinceResume)
+                {
+                    state.SecondsSinceResume = null;
+                    double travelSeconds = Math.Min(MaxResumeTravelSeconds, sinceResume + 0.05);
+                    double recoveryLimit = Math.Min(speed, previousSpeed) / 3.6 * travelSeconds;
+                    if (delta <= recoveryLimit)
+                    {
+                        decision = new AffinityOdometerDecision("pause-resume", previousKm.Value, km.Value, maxDelta, recoveryLimit);
+                        return delta;
+                    }
+                }
+
+                decision = new AffinityOdometerDecision("above-limit", previousKm.Value, km.Value, maxDelta);
+            }
+            return delta > 0 && delta <= maxDelta ? delta : 0;
+        }
+
+        private static double ValidSpeedKmh(double speedKmh)
+        {
+            return Math.Abs(speedKmh) <= 540.0 ? Math.Abs(speedKmh) : 0;
+        }
+
+        public override string GetDebugTelemetry(GameReaderCommon.StatusDataBase status)
+        {
+            double? km = ReadRawOdometerKm(AffinityReplayDetector.GetRawStatusDataObject(status));
+            return "mOdometerKM=" + (km?.ToString("F6", System.Globalization.CultureInfo.InvariantCulture) ?? "<missing>");
+        }
 
         public override TelemetryDisposition EvaluateTelemetry(AffinityTelemetryContext context)
         {

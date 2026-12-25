@@ -551,6 +551,11 @@ namespace Affinity
 
     internal sealed class RaceRoomProfile : AffinityGameProfileBase
     {
+        private const int ChallengeGameMode = 1;
+        private const double SimulationTicksPerSecond = 400.0;
+        private const double TrackPositionToleranceMeters = 3.0;
+        private const double TrackPositionSpeedFactor = 2.0;
+
         public RaceRoomProfile()
             : base(
                 "raceroomracingexperience",
@@ -578,10 +583,52 @@ namespace Affinity
             return true;
         }
 
+        public override double UpdateTrackPositionDeltaMeters(
+            GameReaderCommon.StatusDataBase status,
+            double normalizedDeltaMeters,
+            ref AffinityTrackPositionSample previousSample)
+        {
+            object rawData = AffinityReplayDetector.GetRawStatusDataObject(status);
+            if (!IsChallengeMode(rawData))
+            {
+                previousSample = default;
+                return normalizedDeltaMeters;
+            }
+
+            AffinityTrackPositionSample lastSample = previousSample;
+            previousSample = default;
+            double speedMetersPerSecond = Math.Abs(status.SpeedKmh) / 3.6;
+            if (!IsFiniteNonnegative(speedMetersPerSecond) ||
+                !AffinityReplayDetector.TryGetMemberValue(rawData, "Player", out object player))
+            {
+                return 0.0;
+            }
+
+            previousSample = new AffinityTrackPositionSample
+            {
+                SimulationSeconds = AffinityReplayDetector.TryGetMemberValue(player, "GameSimulationTime", out object time) &&
+                    time is double simulationSeconds && IsFiniteNonnegative(simulationSeconds) ? (double?)simulationSeconds : null,
+                SimulationTicks = AffinityReplayDetector.TryGetIntegerMemberValue(player, "GameSimulationTicks", out int ticks) &&
+                    ticks >= 0 ? (int?)ticks : null,
+                SpeedMetersPerSecond = speedMetersPerSecond
+            };
+            double elapsedSeconds = GetElapsedSimulationSeconds(lastSample, previousSample);
+            if (elapsedSeconds <= 0.0)
+            {
+                return 0.0;
+            }
+
+            double maximumSpeed = Math.Max(lastSample.SpeedMetersPerSecond, speedMetersPerSecond);
+            // Allow for track-position projection and timing differences between telemetry fields.
+            double plausibleMeters = TrackPositionToleranceMeters + TrackPositionSpeedFactor * maximumSpeed * elapsedSeconds;
+            return normalizedDeltaMeters <= plausibleMeters ? normalizedDeltaMeters : 0.0;
+        }
+
         public override LapCounterDistanceFloorDecision GetLapCounterDistanceFloorDecision(
             AffinityDistanceSampleContext context)
         {
-            if (context.CompletedLaps <= context.LastObservedCompletedLaps)
+            if (context.CompletedLaps <= context.LastObservedCompletedLaps ||
+                IsChallengeMode(AffinityReplayDetector.GetRawStatusDataObject(context.Status)))
             {
                 return LapCounterDistanceFloorDecision.Skip;
             }
@@ -628,6 +675,30 @@ namespace Affinity
             }
 
             return TelemetryDisposition.Active;
+        }
+
+        private static bool IsChallengeMode(object rawData)
+        {
+            return AffinityReplayDetector.TryGetIntegerMemberValue(rawData, "GameMode", out int gameMode) &&
+                gameMode == ChallengeGameMode;
+        }
+
+        private static double GetElapsedSimulationSeconds(
+            AffinityTrackPositionSample previous,
+            AffinityTrackPositionSample current)
+        {
+            double? elapsedSeconds = current.SimulationSeconds - previous.SimulationSeconds;
+            if (elapsedSeconds.HasValue && elapsedSeconds.Value != 0.0)
+            {
+                return elapsedSeconds.Value;
+            }
+
+            return ((double?)current.SimulationTicks - previous.SimulationTicks) / SimulationTicksPerSecond ?? 0.0;
+        }
+
+        private static bool IsFiniteNonnegative(double value)
+        {
+            return value >= 0.0 && !double.IsInfinity(value);
         }
     }
 }

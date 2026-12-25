@@ -656,6 +656,152 @@ namespace Affinity.Tests
         }
 
         [TestMethod]
+        [DataRow(4224.09, 1974.61, 4056.06, 1964.52, 4056.74)]
+        [DataRow(3934.64, 1250.0, 3800.0, 1255.0, 3800.0)]
+        public void DataUpdate_RaceRoomSectorPracticeCountsDrivingBetweenRepeatedResets(
+            double trackLength, double firstTrigger, double firstSpawn, double secondTrigger, double secondSpawn)
+        {
+            var plugin = new AffinityPlugin();
+            PluginManager manager = CreatePluginManager(plugin);
+            Guid sessionId = Guid.NewGuid();
+            double seconds = 58.0;
+
+            void Update(double position, double elapsedSeconds)
+            {
+                seconds += elapsedSeconds;
+                UpdateRaceRoomChallengeDistance(plugin, manager, sessionId, 1, trackLength, position, seconds);
+            }
+
+            Update(firstTrigger - 1.0, 0.0);
+            Update(firstTrigger, 0.025);
+            Assert.AreEqual(0.001, plugin.CurrentContextDistanceKm, 0.000001);
+
+            Update(firstSpawn, 0.035);
+            Assert.AreEqual(0.001, plugin.CurrentContextDistanceKm, 0.000001);
+            Update(firstSpawn + 1.0, 0.025);
+            Assert.AreEqual(0.002, plugin.CurrentContextDistanceKm, 0.000001);
+
+            Update(trackLength - 1.0, (trackLength - firstSpawn - 2.0) / 50.0);
+            Update(1.0, 0.04);
+            Update(secondTrigger, (secondTrigger - 1.0) / 50.0);
+            double beforeSecondResetMeters = 1.0 + (trackLength - firstSpawn) + secondTrigger;
+            Assert.AreEqual(beforeSecondResetMeters / 1000.0, plugin.CurrentContextDistanceKm, 0.000001);
+
+            Update(secondSpawn, 0.035);
+            Assert.AreEqual(beforeSecondResetMeters / 1000.0, plugin.CurrentContextDistanceKm, 0.000001);
+            Update(secondSpawn + 1.0, 0.025);
+            Assert.AreEqual((beforeSecondResetMeters + 1.0) / 1000.0, plugin.CurrentContextDistanceKm, 0.000001);
+        }
+
+        [TestMethod]
+        [DataRow(2800.0, 200.0, false)]
+        [DataRow(2800.0, 200.0, true)]
+        [DataRow(1200.0, 3000.0, false)]
+        public void DataUpdate_RaceRoomLeaderboardCountsLapAfterManualRestart(
+            double beforeReset, double afterReset, bool resetsSimulationClock)
+        {
+            var plugin = new AffinityPlugin();
+            PluginManager manager = CreatePluginManager(plugin);
+            Guid sessionId = Guid.NewGuid();
+            const double trackLength = 4000.0;
+
+            void Update(double position, double seconds, int completedLaps = 0)
+            {
+                UpdateRaceRoomChallengeDistance(plugin, manager, sessionId, 1, trackLength, position, seconds, completedLaps);
+            }
+
+            Update(beforeReset - 2.0, 60.0);
+            Update(beforeReset, 60.04);
+            double restartSeconds = resetsSimulationClock ? 0.0 : 60.08;
+            Update(afterReset, restartSeconds);
+            Assert.AreEqual(0.002, plugin.CurrentContextDistanceKm, 0.000001);
+
+            Update(afterReset + 2.0, restartSeconds + 0.04);
+            Assert.AreEqual(0.004, plugin.CurrentContextDistanceKm, 0.000001);
+
+            double halfwayToLine = (afterReset + trackLength) * 0.5;
+            double lineCrossingSeconds = restartSeconds + (trackLength - afterReset + 1.0) / 50.0;
+            Update(halfwayToLine, restartSeconds + (halfwayToLine - afterReset) / 50.0);
+            Update(3999.0, lineCrossingSeconds - 0.04);
+            Update(1.0, lineCrossingSeconds, completedLaps: 1);
+            double afterCrossingMeters = trackLength - afterReset + 3.0;
+            Assert.AreEqual(afterCrossingMeters / 1000.0, plugin.CurrentContextDistanceKm, 0.000001);
+
+            Update(1501.0, lineCrossingSeconds + 30.0, completedLaps: 1);
+            Update(3001.0, lineCrossingSeconds + 60.0, completedLaps: 1);
+            Update(3999.0, lineCrossingSeconds + 79.96, completedLaps: 1);
+            Update(1.0, lineCrossingSeconds + 80.0, completedLaps: 2);
+            Assert.AreEqual((afterCrossingMeters + trackLength) / 1000.0, plugin.SessionDistanceKm, 0.000001);
+            Assert.AreEqual((afterCrossingMeters + trackLength) / 1000.0, plugin.CurrentContextDistanceKm, 0.000001);
+        }
+
+        [TestMethod]
+        public void DataUpdate_RaceRoomLeaderboardCountsUninterruptedLapAcrossStartFinish()
+        {
+            var plugin = new AffinityPlugin();
+            PluginManager manager = CreatePluginManager(plugin);
+            Guid sessionId = Guid.NewGuid();
+            const double trackLength = 4000.0;
+
+            UpdateRaceRoomChallengeDistance(plugin, manager, sessionId, 1, trackLength, 3999.0, 0.0);
+            UpdateRaceRoomChallengeDistance(plugin, manager, sessionId, 1, trackLength, 1.0, 0.04);
+            UpdateRaceRoomChallengeDistance(plugin, manager, sessionId, 1, trackLength, 1500.0, 30.02);
+            UpdateRaceRoomChallengeDistance(plugin, manager, sessionId, 1, trackLength, 3000.0, 60.02);
+            UpdateRaceRoomChallengeDistance(plugin, manager, sessionId, 1, trackLength, 3999.0, 80.0);
+            UpdateRaceRoomChallengeDistance(plugin, manager, sessionId, 1, trackLength, 1.0, 80.04, completedLaps: 1);
+
+            Assert.AreEqual(4.002, plugin.CurrentContextDistanceKm, 0.000001);
+        }
+
+        [TestMethod]
+        [DataRow(double.NaN)]
+        [DataRow(0.0)]
+        public void DataUpdate_RaceRoomChallengeUsesTicksWhenSimulationTimeIsUnavailableOrStopped(double simulationSeconds)
+        {
+            var plugin = new AffinityPlugin();
+            PluginManager manager = CreatePluginManager(plugin);
+            Guid sessionId = Guid.NewGuid();
+            const double trackLength = 4000.0;
+
+            void Update(double position, int simulationTicks)
+            {
+                UpdateRaceRoomChallengeDistance(
+                    plugin, manager, sessionId, 1, trackLength, position, simulationSeconds, simulationTicks: simulationTicks);
+            }
+
+            Update(1998.0, 23000);
+            Update(2000.0, 23016);
+            Assert.AreEqual(0.002, plugin.CurrentContextDistanceKm, 0.000001);
+            Update(3900.0, 23032);
+            Assert.AreEqual(0.002, plugin.CurrentContextDistanceKm, 0.000001);
+            Update(3902.0, 23048);
+            Assert.AreEqual(0.004, plugin.CurrentContextDistanceKm, 0.000001);
+
+            Update(100.0, 0);
+            Assert.AreEqual(0.004, plugin.CurrentContextDistanceKm, 0.000001);
+            Update(102.0, 16);
+            Assert.AreEqual(0.006, plugin.CurrentContextDistanceKm, 0.000001);
+        }
+
+        [TestMethod]
+        [DataRow(0)]
+        [DataRow(3)]
+        public void DataUpdate_RaceRoomTestDayAndRaceRetainExistingDistanceRules(int gameMode)
+        {
+            var plugin = new AffinityPlugin();
+            PluginManager manager = CreatePluginManager(plugin);
+            Guid sessionId = Guid.NewGuid();
+            const double trackLength = 4000.0;
+
+            UpdateRaceRoomChallengeDistance(plugin, manager, sessionId, gameMode, trackLength, 2798.0, 60.0);
+            UpdateRaceRoomChallengeDistance(plugin, manager, sessionId, gameMode, trackLength, 2800.0, 60.04);
+            UpdateRaceRoomChallengeDistance(plugin, manager, sessionId, gameMode, trackLength, 3999.0, 60.08);
+            UpdateRaceRoomChallengeDistance(plugin, manager, sessionId, gameMode, trackLength, 1.0, 60.12, completedLaps: 1);
+
+            Assert.AreEqual(1.203, plugin.CurrentContextDistanceKm, 0.000001);
+        }
+
+        [TestMethod]
         public void DataUpdate_NewRaceRoomSessionResetsNlsLapCounterFloorSuppression()
         {
             AffinityPlugin plugin = new AffinityPlugin();
@@ -1245,6 +1391,34 @@ namespace Affinity.Tests
             return data;
         }
 
+        private static void UpdateRaceRoomChallengeDistance(
+            AffinityPlugin plugin,
+            PluginManager manager,
+            Guid sessionId,
+            int gameMode,
+            double trackLength,
+            double position,
+            double simulationSeconds,
+            int completedLaps = 0,
+            int simulationTicks = 0)
+        {
+            RaceRoomStatusData status = CreateRaceRoomStatus(completedLaps, position, false);
+            status.RawData = new RaceRoomRawData
+            {
+                GameMode = gameMode,
+                Player = new RaceRoomPlayerData
+                {
+                    GameSimulationTime = simulationSeconds,
+                    GameSimulationTicks = simulationTicks
+                }
+            };
+            SetProperty(status, "TrackLength", trackLength);
+            SetProperty(status, "TrackPositionPercent", position / trackLength);
+            SetProperty(status, "SpeedKmh", 180.0);
+            GameData data = CreateRaceRoomGameData(status, sessionId);
+            plugin.DataUpdate(manager, ref data);
+        }
+
         private static void SetMemberValue(object instance, string memberName, object value)
         {
             const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
@@ -1305,6 +1479,14 @@ namespace Affinity.Tests
         private sealed class RaceRoomRawData
         {
             public int GamePlayerInGarage;
+            public int GameMode;
+            public RaceRoomPlayerData Player;
+        }
+
+        private sealed class RaceRoomPlayerData
+        {
+            public double GameSimulationTime;
+            public int GameSimulationTicks;
         }
 
         private sealed class IgnoreLineWrapProfile : AffinityGameProfileBase
@@ -1354,6 +1536,14 @@ namespace Affinity.Tests
             {
                 sampleSequence = 0;
                 return false;
+            }
+
+            public double UpdateTrackPositionDeltaMeters(
+                StatusDataBase status,
+                double normalizedDeltaMeters,
+                ref AffinityTrackPositionSample previousSample)
+            {
+                return normalizedDeltaMeters;
             }
 
             public LapCounterDistanceFloorDecision GetLapCounterDistanceFloorDecision(

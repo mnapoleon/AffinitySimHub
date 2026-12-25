@@ -176,6 +176,8 @@ namespace Affinity
     internal sealed class Automobilista2Profile : AffinityGameProfileBase, IOdometerProfile
     {
         private const int ObservedReplayGameState = 6;
+        private const double ResumeWindowSeconds = 0.4;
+        private const double MaxResumeTravelSeconds = 0.3;
 
         public Automobilista2Profile()
             : base("automobilista2", "Automobilista 2", "1066890.jpg", "Automobilista2")
@@ -199,19 +201,30 @@ namespace Affinity
         }
 
         public double UpdateOdometerMeters(AffinityOdometerState state, double? km,
-            double forwardMeters, double speedKmh, double elapsedSeconds, out AffinityOdometerRejection? rejection)
+            double forwardMeters, double speedKmh, double elapsedSeconds, bool paused, out AffinityOdometerDecision? decision)
         {
-            rejection = null;
+            decision = null;
             // Allow batched frames and braking between samples. Cap both speed and elapsed
             // time so a long pause cannot turn a lifetime counter jump into a valid delta.
             double speed = ValidSpeedKmh(speedKmh);
-            double peakSpeed = Math.Max(speed, ValidSpeedKmh(state.PreviousSpeedKmh));
+            double previousSpeed = ValidSpeedKmh(state.PreviousSpeedKmh);
+            double peakSpeed = Math.Max(speed, previousSpeed);
             state.PreviousSpeedKmh = speed;
             double maxDelta = 5.0 + Math.Min(150.0, 2 * peakSpeed / 3.6) * Math.Max(0, Math.Min(10, elapsedSeconds));
             double movement = speed > 1.0 && forwardMeters > 0 && forwardMeters <= maxDelta
                 ? forwardMeters : 0;
             double? previousKm = state.PreviousKm;
             state.PreviousKm = km;
+
+            // SimHub keeps updating while paused. Only count time since the first unpaused frame.
+            state.SecondsSinceResume = state.WasPaused ? 0.0 : state.SecondsSinceResume + elapsedSeconds;
+            state.WasPaused = paused;
+            if (paused || elapsedSeconds < 0 || state.SecondsSinceResume > ResumeWindowSeconds ||
+                !km.HasValue || !previousKm.HasValue || km < previousKm || state.UsingFallback || speed <= 1.0)
+            {
+                state.SecondsSinceResume = null;
+            }
+
             if (km.HasValue && km == previousKm)
             {
                 // A short run of equal readings can simply be odometer rounding. Require
@@ -245,7 +258,7 @@ namespace Affinity
             {
                 if (km > previousKm)
                 {
-                    rejection = new AffinityOdometerRejection("fallback-recovery", previousKm.Value, km.Value, maxDelta);
+                    decision = new AffinityOdometerDecision("fallback-recovery", previousKm.Value, km.Value, maxDelta);
                 }
                 return movement;
             }
@@ -253,7 +266,21 @@ namespace Affinity
             double delta = (km.Value - previousKm.Value) * 1000.0;
             if (delta > maxDelta)
             {
-                rejection = new AffinityOdometerRejection("above-limit", previousKm.Value, km.Value, maxDelta);
+                // At Indianapolis AMS2 delivered about 267 ms of movement in one frame.
+                // Allow one batch, bounded by the slower speed and a small timing tolerance.
+                if (state.SecondsSinceResume is double sinceResume)
+                {
+                    state.SecondsSinceResume = null;
+                    double travelSeconds = Math.Min(MaxResumeTravelSeconds, sinceResume + 0.05);
+                    double recoveryLimit = Math.Min(speed, previousSpeed) / 3.6 * travelSeconds;
+                    if (delta <= recoveryLimit)
+                    {
+                        decision = new AffinityOdometerDecision("pause-resume", previousKm.Value, km.Value, maxDelta, recoveryLimit);
+                        return delta;
+                    }
+                }
+
+                decision = new AffinityOdometerDecision("above-limit", previousKm.Value, km.Value, maxDelta);
             }
             return delta > 0 && delta <= maxDelta ? delta : 0;
         }

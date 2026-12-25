@@ -814,7 +814,8 @@ namespace Affinity
                     _odometerState = odometerProfile == null ? null : new AffinityOdometerState
                     {
                         PreviousKm = odometerKm,
-                        PreviousSpeedKmh = data.NewData.SpeedKmh
+                        PreviousSpeedKmh = data.NewData.SpeedKmh,
+                        WasPaused = data.GamePaused
                     };
                     _profileCounterSessionMeters = 0.0;
                     _profileCounterLastMeters = _sessionDistanceSource == SessionDistanceSource.ProfileCounter &&
@@ -901,12 +902,12 @@ namespace Affinity
                         double elapsedSeconds = (now - previousSampleUtc).TotalSeconds;
                         double creditedMeters = odometerProfile.UpdateOdometerMeters(
                             _odometerState, odometerKm, _sessionStatefulAbsoluteMeters - previousTrackMeters,
-                            data.NewData.SpeedKmh, elapsedSeconds, out AffinityOdometerRejection? rejection);
+                            data.NewData.SpeedKmh, elapsedSeconds, data.GamePaused, out AffinityOdometerDecision? decision);
                         _profileCounterSessionMeters += creditedMeters;
-                        if (shouldDebugTelemetry && rejection.HasValue)
+                        if (shouldDebugTelemetry && decision.HasValue)
                         {
                             _debugOdometer ??= new AffinityOdometerComparison();
-                            _debugOdometer.RecordRejection(now, sessionId, _activeStorageSessionUid, rejection.Value,
+                            _debugOdometer.RecordDecision(now, sessionId, _activeStorageSessionUid, decision.Value,
                                 creditedMeters, previousSpeedKmh, data.NewData.SpeedKmh, elapsedSeconds,
                                 GetDebugMemberValues(rawStatus, RawDataDebugMemberNames));
                         }
@@ -2071,7 +2072,7 @@ namespace Affinity
 
                 string line = FormattableString.Invariant(
                     $"{DateTime.UtcNow:o} reason=session-end game=\"{CurrentGameName}\" car=\"{CurrentCarModel}\" track=\"{CurrentTrackNameWithConfig}\" sessionId={_activeSessionId} sessionUid={_activeStorageSessionUid} sessM={SessionDistanceKm * MetersPerKilometer:F2}");
-                AppendDebugLine(path, comparison.DrainRejections() + line + " " + comparison.FormatSummary());
+                AppendDebugLine(path, comparison.DrainDecisions() + line + " " + comparison.FormatSummary());
             }
             catch (Exception ex)
             {
@@ -2182,9 +2183,9 @@ namespace Affinity
                 {
                     line += " " + profileDebugTelemetry;
                 }
-                if (profile is IOdometerProfile && _debugOdometer != null)
+                if (profile is IOdometerProfile)
                 {
-                    line = _debugOdometer.DrainRejections() + line;
+                    line = _debugOdometer?.DrainDecisions() + line + " gamePaused=" + data.GamePaused;
                 }
                 AppendDebugLine(debugLogPath, line);
             }

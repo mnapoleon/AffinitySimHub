@@ -122,6 +122,8 @@ AMS2 can retain mileage for each car across tracks and game restarts. Affinity u
 
 - Each accepted increase in kilometres adds 1,000 times that change in metres. Track position may decrease while the player reverses. A garage return that shifts track position by 11.23 m while the odometer advances 0.06 m adds only 0.06 m.
 - Zero is valid. A decrease or implausible increase establishes a new baseline without adding distance. To allow for batched frames, the upper bound is 5 m plus twice the higher speed of the two samples multiplied by elapsed time. The speed term after doubling is capped at 150 m/s and elapsed time at 10 seconds.
+- When SimHub's `GamePaused` changes from true to false, AMS2 can deliver several updates' worth of movement at once. At Indianapolis, five such increases arrived 266–269 ms after resume. For 400 ms after the first unpaused update, Affinity checks the first increase above the normal limit against the lower of the two sample speeds multiplied by time since resume plus 50 ms, capped at 300 ms of travel. Only the measured odometer increase can count. Time spent paused adds no allowance.
+- That extra check expires after one attempt. A new session, missing or decreasing odometer, track fallback, or a stop also cancels it. The normal limit still applies to track movement.
 - Missing, negative or non-finite readings allow a fallback to forward track movement, including line wraps. The car must be moving faster than 1 km/h and the position change must pass the same distance bound. The plugin keeps track position current even while the odometer works.
 - Repeated equal readings trigger fallback only after at least two moving samples cover at least 5 m. Until then Affinity holds that movement in reserve. If the counter advances sooner, only its change counts. Once fallback begins, Affinity credits the buffered movement once.
 - The first returning reading after missing data or a confirmed stall sets a new baseline. Only the fallback can contribute to that interval, so a delayed counter increase cannot count the same travel twice. Reverse movement requires a working native counter.
@@ -277,8 +279,9 @@ It records:
 
 With AMS2 logging enabled, snapshots include the raw `mOdometerKM` value in kilometres. Affinity compares raw counter changes with accepted session distance across every active player update, including frames between logged snapshots. Logging can be turned off independently of distance tracking.
 
-Search for `reason=odometer-rejected` to investigate an increase that Affinity skipped. Each line carries the UTC time of the decision and both session IDs. Affinity writes these lines with the next snapshot or session summary, so several decisions can appear between snapshots.
+Search for `reason=odometer-recovered` to see increases accepted after resume or `reason=odometer-rejected` to investigate a skipped increase. Each line carries the UTC time of the decision and both session IDs. Affinity writes these lines with the next snapshot or session summary, so several decisions can appear between snapshots.
 
+- `cause=pause-resume` shows the normal `limitM`, the temporary `recoveryLimitM` and the actual distance counted in `creditedM`.
 - `cause=above-limit` means the increase exceeded the distance allowed for that update. Compare `attemptedM` with `limitM`.
 - `cause=fallback-recovery` means the odometer resumed after a stall. Affinity used track movement for this interval to avoid counting the same distance twice. `creditedM` shows how much distance the update added.
 - `odoPreviousKm` and `odoCurrentKm` show the two native readings. `previousSpeedKmh`, `speedKmh`, `elapsedMs` and the raw game state help identify what happened around a pause or garage return.

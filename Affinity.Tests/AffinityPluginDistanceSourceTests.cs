@@ -155,6 +155,98 @@ namespace Affinity.Tests
         }
 
         [TestMethod]
+        [DataRow(2.058354, 2.081868, 317.03, 316.19, 267.10, 17.446)]
+        [DataRow(9.043539, 9.060188, 231.65, 231.50, 268.75, 18.006)]
+        [DataRow(9.570470, 9.581363, 151.30, 148.46, 266.09, 17.247)]
+        [DataRow(11.058105, 11.079530, 289.90, 289.83, 267.60, 17.911)]
+        [DataRow(12.481810, 12.503704, 293.33, 292.05, 265.63, 16.018)]
+        public void DataUpdate_Ams2RecoversOneDelayedIncreaseAfterResumeAtIndianapolis(
+            double before, double after, double speedBefore, double speedAfter, double resumeMs, double frameMs)
+        {
+            var run = new Ams2Run();
+            run.Sample(before - 0.001, speed: speedBefore);
+            SetMemberValue(run.Data, "GamePaused", true);
+            run.Sample(before - 0.001, speed: speedBefore);
+            SetMemberValue(run.Data, "GamePaused", false);
+            run.Sample(before, speed: speedBefore);
+            // The last SimHub update before the odometer catches up still has the previous reading.
+            SetPrivateField(run.Plugin, "_lastSessionSampleUtc", DateTime.UtcNow.AddMilliseconds(frameMs - resumeMs));
+            run.Sample(before, speed: speedBefore);
+            SetPrivateField(run.Plugin, "_lastSessionSampleUtc", DateTime.UtcNow.AddMilliseconds(-frameMs));
+            run.Sample(after, speed: speedAfter);
+            double expectedKm = 0.001 + after - before;
+            Assert.AreEqual(expectedKm, run.Plugin.SessionDistanceKm, 0.000001);
+            run.Sample(after + (after - before), speed: speedAfter);
+            Assert.AreEqual(expectedKm, run.Plugin.SessionDistanceKm, 0.000001);
+            AssertDashboardDistances(run.Manager, expectedKm, expectedKm, expectedKm);
+        }
+
+        [TestMethod]
+        [DataRow("no-pause")]
+        [DataRow("still-paused")]
+        [DataRow("too-early")]
+        [DataRow("expired")]
+        [DataRow("restart")]
+        [DataRow("counter-drop")]
+        [DataRow("missing")]
+        [DataRow("too-slow")]
+        [DataRow("too-large")]
+        public void DataUpdate_Ams2ResumeDoesNotBypassJumpProtection(string scenario)
+        {
+            var run = new Ams2Run();
+            double speed = scenario == "too-slow" ? 30 : 300;
+            run.Sample(1, speed: speed);
+            SetMemberValue(run.Data, "GamePaused", scenario != "no-pause");
+            run.Sample(1, speed: speed);
+            SetMemberValue(run.Data, "GamePaused", scenario == "still-paused");
+            run.Sample(1, speed: speed);
+            if (scenario != "too-early")
+                SetPrivateField(run.Plugin, "_lastSessionSampleUtc", DateTime.UtcNow.AddMilliseconds(scenario == "expired" ? -1000 : -250));
+            if (scenario == "restart")
+                SetProperty(run.Status, "IsSessionRestart", true);
+            if (scenario == "missing")
+                run.Sample(null, speed: speed);
+            double baseline = scenario == "counter-drop" ? 0 : 1;
+            run.Sample(baseline, speed: speed);
+            SetProperty(run.Status, "IsSessionRestart", false);
+            run.Sample(baseline + (scenario == "too-large" ? 0.1 : 0.02), speed: speed);
+            Assert.AreEqual(0, run.Plugin.SessionDistanceKm, 0.000001);
+        }
+
+        [TestMethod]
+        public void DataUpdate_Ams2LogsResumeRecoverySeparatelyFromRejectedIncreases()
+        {
+            string directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            try
+            {
+                var run = new Ams2Run();
+                run.Plugin.Settings.EnableDebugLogging = true;
+                run.Plugin.Settings.GameDebugLogging["automobilista2"] = true;
+                SetPrivateField(run.Plugin, "_debugLogPath", Path.Combine(directory, "debug.log"));
+                run.Sample(1, speed: 300);
+                SetMemberValue(run.Data, "GamePaused", true);
+                run.Sample(1, speed: 300);
+                SetMemberValue(run.Data, "GamePaused", false);
+                run.Sample(1, speed: 300);
+                SetPrivateField(run.Plugin, "_lastSessionSampleUtc", DateTime.UtcNow.AddMilliseconds(-250));
+                run.Sample(1, speed: 300);
+                run.Sample(1.022, speed: 300);
+                var stopped = new GameData();
+                run.Plugin.DataUpdate(run.Manager, ref stopped);
+                string[] lines = File.ReadAllLines(Path.Combine(directory, "debug.automobilista2.log"));
+                Assert.IsFalse(lines.Any(line => line.Contains("reason=odometer-rejected")));
+                string recovered = lines.Single(line => line.Contains("reason=odometer-recovered"));
+                Assert.IsTrue(recovered.Contains("creditedM=22.000"), recovered);
+                Assert.IsTrue(lines.Last().Contains("odoMinusAffinityM=0.00"), lines.Last());
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+
+        [TestMethod]
         public void DataUpdate_Ams2LogsEachRejectedIncreaseBetweenSnapshotsWithoutChangingDistance()
         {
             string directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));

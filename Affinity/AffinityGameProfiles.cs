@@ -168,22 +168,27 @@ namespace Affinity
         public double PreviousSpeedKmh;
         public double PendingTrackMeters;
         public bool UsingFallback;
+        public bool WasPaused;
+        public double? SecondsSinceResume;
     }
 
-    internal readonly struct AffinityOdometerRejection
+    internal readonly struct AffinityOdometerDecision
     {
-        public AffinityOdometerRejection(string cause, double previousKm, double currentKm, double limitMeters)
+        public AffinityOdometerDecision(string cause, double previousKm, double currentKm, double limitMeters,
+            double? recoveryLimitMeters = null)
         {
             Cause = cause;
             PreviousKm = previousKm;
             CurrentKm = currentKm;
             LimitMeters = limitMeters;
+            RecoveryLimitMeters = recoveryLimitMeters;
         }
 
         public string Cause { get; }
         public double PreviousKm { get; }
         public double CurrentKm { get; }
         public double LimitMeters { get; }
+        public double? RecoveryLimitMeters { get; }
     }
 
     internal interface IOdometerProfile : IAffinityGameProfile
@@ -191,7 +196,7 @@ namespace Affinity
         double? ReadOdometerKm(object rawStatus);
 
         double UpdateOdometerMeters(AffinityOdometerState state, double? km,
-            double forwardMeters, double speedKmh, double elapsedSeconds, out AffinityOdometerRejection? rejection);
+            double forwardMeters, double speedKmh, double elapsedSeconds, bool paused, out AffinityOdometerDecision? decision);
     }
 
     internal static class AffinityGameName

@@ -126,6 +126,8 @@ Other shipped supported profiles select stateful derived distance. Affinity inte
 
 Shipped stateful derived distance is based on successive positions within the lap. The lap-derived formula remains available to the engine for RaceRoom's guarded floor and diagnostic/source calculations. RaceRoom garage departures establish a new segment baseline without inheriting completed-lap distance. On Nordschleife-NLS, a shortcut-driven counter jump that materially outruns observed position movement disables the counter floor for that segment while normal position movement continues to count.
 
+In RaceRoom Sector Practice and Leaderboard Challenge (`GameMode = 1`), Affinity checks track-position movement against the reported speed and elapsed simulation time after accounting for start/finish crossings. It uses simulation ticks when the simulation time is unavailable or repeats. A teleport adds zero distance and establishes the position for the next sample. The lap-counter floor is skipped in these modes so it cannot add skipped track distance at a later crossing.
+
 RaceRoom debug logging also records a speed-based estimate guarded by raw `Player.GameSimulationTicks`. It is diagnostic only: repeated/frozen frames, backward or reset tick sequences, pause, replay, garage state, invalid speed, and long gaps cannot bridge the estimate across stale telemetry. Raw `SessionOdo` and its converted values remain diagnostics until live comparisons establish their units and reset behavior.
 
 Important protections in the runtime logic include:

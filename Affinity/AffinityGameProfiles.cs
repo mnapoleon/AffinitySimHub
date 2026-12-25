@@ -111,6 +111,15 @@ namespace Affinity
         public int LastObservedCompletedLaps { get; set; }
     }
 
+    internal struct AffinityTrackPositionSample
+    {
+        public double? SimulationSeconds { get; set; }
+
+        public int? SimulationTicks { get; set; }
+
+        public double SpeedMetersPerSecond { get; set; }
+    }
+
     internal interface IAffinityGameProfile
     {
         string SettingsKey { get; }
@@ -150,6 +159,11 @@ namespace Affinity
         string GetDebugTelemetry(StatusDataBase status);
 
         bool TryGetDistanceCounterMeters(StatusDataBase status, out double meters);
+
+        double UpdateTrackPositionDeltaMeters(
+            StatusDataBase status,
+            double normalizedDeltaMeters,
+            ref AffinityTrackPositionSample previousSample);
 
         LapCounterDistanceFloorDecision GetLapCounterDistanceFloorDecision(AffinityDistanceSampleContext context);
 
@@ -234,6 +248,14 @@ namespace Affinity
         {
             sampleSequence = 0;
             return false;
+        }
+
+        public virtual double UpdateTrackPositionDeltaMeters(
+            StatusDataBase status,
+            double normalizedDeltaMeters,
+            ref AffinityTrackPositionSample previousSample)
+        {
+            return normalizedDeltaMeters;
         }
 
         public virtual LapCounterDistanceFloorDecision GetLapCounterDistanceFloorDecision(

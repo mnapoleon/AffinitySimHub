@@ -111,7 +111,7 @@ The engine still contains internal automatic and raw-`SessionOdo` source machine
 | Le Mans Ultimate (`lmu`) | Prefers the native player vehicle model when exposed by the raw payload; otherwise retains the existing SimHub car name. Waits for reliable car/track context instead of tracking missing or `Unknown` values; duplicates the full track display into both circuit columns. `Le Mans Ultimate` is logo-only and does not broaden runtime matching beyond `LMU`. | Ignores qualifying low-speed exit-line lap increments and placeholder session starts after exit/reset telemetry. |
 | Project Motor Racing (`projectmotorracing`) | Uses shared telemetry and default display behavior. | Captures the session-start position, uses the stationary startup anchor, and accepts initial-position movement. |
 | rFactor 2 (`rfactor2`) | Splits circuit/layout display on `--`. | Ignores qualifying low-speed false line wraps and near-stationary false lap increments. |
-| RaceRoom Racing Experience (`raceroomracingexperience`, `r3e`, `rrre`) | After shared replay checks, rejects raw finished and in-garage telemetry. Raw `Player.GameSimulationTicks` is used only to validate the debug speed estimate against fresh frames. | Uses a segment-relative lap/position baseline and applies the lap-counter distance floor only for a new counter increment. A garage departure therefore cannot inherit completed laps at departure or at its next line crossing, including when the carried count is zero. On the `Nordschleife-NLS` layout, a counter floor more than 10% of the layout ahead of physically observed position movement disables the floor only for that segment; normal position integration continues, including the following full lap. |
+| RaceRoom Racing Experience (`raceroomracingexperience`, `r3e`, `rrre`) | After shared replay checks, rejects raw finished and in-garage telemetry. Raw `Player.GameSimulationTicks` identifies fresh frames for the debug speed estimate and provides backup timing for the teleport check. | Sector Practice and Leaderboard Challenge reject implausible jumps and skip the lap-counter floor. Other modes use a segment-relative baseline and apply the floor only on a new lap increment, so garage departures do not inherit completed laps. On `Nordschleife-NLS`, a floor more than 10% of the layout ahead of observed movement disables the floor for that segment. Position tracking continues through the following full lap. |
 | Richard Burns Rally (`rbr`) | Uses the raw car model and stage name; duplicates the stage name into both circuit columns. Rejects replay and explicitly inactive telemetry, and waits for known car/stage and a valid counter. | Uses positive changes in SimHub's `StintOdo` (metres), with the shared profile-counter reset behavior. Does not wrap stage positions or fall back to derived distance. |
 
 All alias matching removes non-alphanumeric characters and ignores case. Profile settings keys are also used for per-game debug settings and log filenames, but do not replace stored game names.
@@ -165,7 +165,11 @@ Telemetry thresholds and anomaly rules are evidence-driven. Change them only in 
 
 ### RaceRoom evidence and source choice
 
-RaceRoom remains on stateful track-position distance. The speed integral and raw `SessionOdo` are diagnostics, not persisted distance sources.
+RaceRoom measures distance from successive track positions. The speed integral and raw `SessionOdo` remain diagnostic.
+
+Sector Practice and Leaderboard Challenge both report `GameMode = 1`. After accounting for a start/finish crossing, Affinity allows up to 3 m plus twice the higher of the two reported speeds (in m/s) times elapsed simulation seconds. A larger jump counts zero and sets the position for the next update. This keeps real driving on both sides of a reset. The lap counter cannot add the skipped distance back at a later crossing.
+
+Affinity uses `Player.GameSimulationTime` for this check. If it is missing or unchanged, Affinity uses `Player.GameSimulationTicks` at the observed 400 ticks per second. A backward clock or lack of advancing timing data starts a fresh baseline without adding distance. Test Day and Race retain their existing distance rules.
 
 The November 8, 2026 controlled logs established these limits:
 

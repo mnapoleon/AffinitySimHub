@@ -156,6 +156,7 @@ namespace Affinity
         private SessionDistanceSource _sessionDistanceSource = SessionDistanceSource.Unknown;
         private double _sessionStartTrackPositionMeters = -1.0;
         private double _sessionStatefulAbsoluteMeters;
+        private AffinityTrackPositionSample _previousTrackPositionSample;
         private double _lastTrackPositionWithinLapMeters = -1.0;
         private double _sessionDistanceOriginMeters;
         private double _lastObservedSessionMeters = -1.0;
@@ -815,6 +816,12 @@ namespace Affinity
                     _lastTrackPositionWithinLapMeters = AffinityGameProfileBase.GetTrackPositionWithinLapMeters(
                         data.NewData,
                         sessionTrackLengthMeters);
+                    _previousTrackPositionSample = default;
+                    if (_sessionDistanceSource == SessionDistanceSource.Derived &&
+                        profile.DistanceMode == AffinityDistanceMode.StatefulDerived)
+                    {
+                        profile.UpdateTrackPositionDeltaMeters(data.NewData, 0.0, ref _previousTrackPositionSample);
+                    }
                     _sessionLapCounterDistanceBaselineMeters = GetLapCounterDistanceBaselineMeters(
                         completedLaps,
                         sessionTrackLengthMeters,
@@ -2141,6 +2148,7 @@ namespace Affinity
 
             if (_lastTrackPositionWithinLapMeters < 0.0)
             {
+                profile?.UpdateTrackPositionDeltaMeters(status, 0.0, ref _previousTrackPositionSample);
                 _lastTrackPositionWithinLapMeters = trackPositionMeters;
                 return _sessionStatefulAbsoluteMeters;
             }
@@ -2173,6 +2181,14 @@ namespace Affinity
             else if (deltaTrackPositionMeters > trackLengthMeters * 0.5)
             {
                 deltaTrackPositionMeters -= trackLengthMeters;
+            }
+
+            if (profile != null)
+            {
+                deltaTrackPositionMeters = profile.UpdateTrackPositionDeltaMeters(
+                    status,
+                    deltaTrackPositionMeters,
+                    ref _previousTrackPositionSample);
             }
 
             if (deltaTrackPositionMeters > 0.0)
@@ -2338,6 +2354,7 @@ namespace Affinity
             _sessionDistanceSource = SessionDistanceSource.Unknown;
             _sessionStartTrackPositionMeters = -1.0;
             _sessionStatefulAbsoluteMeters = 0.0;
+            _previousTrackPositionSample = default;
             _lastTrackPositionWithinLapMeters = -1.0;
             _sessionDistanceOriginMeters = 0.0;
             _lastObservedSessionMeters = -1.0;

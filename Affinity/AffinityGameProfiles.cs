@@ -154,6 +154,8 @@ namespace Affinity
 
         bool UsesLapCounterDistanceFloor { get; }
 
+        bool UsesDiagnosticSamples { get; }
+
         bool TryGetTelemetrySampleSequence(StatusDataBase status, out long sampleSequence);
 
         string GetDebugTelemetry(StatusDataBase status);
@@ -174,6 +176,12 @@ namespace Affinity
         bool ShouldIgnoreLapIncrement(AffinityDistanceSampleContext context);
 
         bool ShouldIgnorePlaceholderSessionStart(AffinityDistanceSampleContext context);
+    }
+
+    // The counter is the sole distance source, even when the first reading is missing.
+    internal interface ILiveCounterProfile : IAffinityGameProfile
+    {
+        bool IsPlausibleDelta(double meters, double previousSpeedKmh, double speedKmh, double seconds);
     }
 
     internal sealed class AffinityOdometerState
@@ -272,6 +280,8 @@ namespace Affinity
         public virtual bool AcceptsInitialPositionSnap => false;
 
         public virtual bool UsesLapCounterDistanceFloor => false;
+
+        public virtual bool UsesDiagnosticSamples => false;
 
         public virtual string GetDebugTelemetry(StatusDataBase status) => string.Empty;
 
@@ -471,6 +481,7 @@ namespace Affinity
                 new AssettoCorsaProfile(),
                 new AssettoCorsaCompetizioneProfile(),
                 new AssettoCorsaEvoProfile(),
+                new AssettoCorsaRallyProfile(),
                 new Automobilista2Profile(),
                 new IRacingProfile(),
                 new LeMansUltimateProfile(),

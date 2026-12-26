@@ -30,6 +30,308 @@ namespace Affinity.Tests
         }
 
         [TestMethod]
+        public void DataUpdate_RallyLogsOptedInSnapshotsWhileTrackingWithoutLoggingPlayerNames()
+        {
+            string directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            try
+            {
+                var plugin = new AffinityPlugin();
+                var manager = CreatePluginManager(plugin);
+                SetPrivateField(plugin, "_debugLogPath", Path.Combine(directory, "debug.log"));
+                string path = Path.Combine(directory, "debug.assettocorsarally.log");
+                var status = CreateStatus(0, 2000, 100, 50);
+                status.RawData = new
+                {
+                    StaticInfo = new { CarModel = "Alpine", Track = "Hafren", TrackSplineLength = 2001.5f,
+                        PlayerName = "private1", PlayerSurname = "private2", PlayerNick = "private3" },
+                    Graphics = new { Status = "AC_LIVE", DistanceTraveled = 101.25f, NormalizedCarPosition = 0.05f,
+                        CarCoordinates = new[] { new { x = 10, y = 20, z = 30 } } },
+                    Physics = new { SpeedKmh = 50.5f, WheelSlip = new[] { 0, 1, 2, 3 } }
+                };
+                var data = CreateGameData(status, Guid.NewGuid());
+                SetMemberValue(data, "GameName", "AssettoCorsaRally");
+                plugin.Settings.GameDebugLogging["assettocorsarally"] = true;
+                plugin.DataUpdate(manager, ref data);
+                plugin.Settings.EnableDebugLogging = true;
+                plugin.Settings.GameDebugLogging["assettocorsarally"] = false;
+                plugin.DataUpdate(manager, ref data);
+                Assert.IsTrue(GetPrivateField<System.Threading.Tasks.Task>(plugin, "_diagnosticWrite").Wait(5000));
+                Assert.IsFalse(File.Exists(path));
+                plugin.Settings.GameDebugLogging["assettocorsarally"] = true;
+                plugin.DataUpdate(manager, ref data);
+                SetProperty(status, "TrackPositionMeters", 150.0);
+                SetProperty(status, "StintOdo", 5.0);
+                SetPrivateField(plugin, "_lastSessionSampleUtc", DateTime.UtcNow.AddSeconds(-0.4));
+                plugin.DataUpdate(manager, ref data);
+
+                Assert.AreEqual(path, manager.GetPropertyValue("AffinityPlugin.Affinity.DebugLogPath"));
+                Assert.IsTrue(plugin.IsTelemetryActive);
+                Assert.AreEqual(0.005, plugin.SessionDistanceKm, 0.00001);
+                Assert.IsTrue(GetPrivateField<System.Threading.Tasks.Task>(plugin, "_diagnosticWrite").Wait(5000));
+                string line = File.ReadAllLines(path).Single();
+                foreach (string value in new[] { "\"Track\":\"Hafren\"", "\"TrackSplineLength\":2001.5",
+                    "\"DistanceTraveled\":101.25", "\"Status\":\"AC_LIVE\"", "\"x\":10",
+                    "\"SpeedKmh\":50.5", "\"WheelSlip\":[0,1,2,3]", "\"TrackPositionMeters\":100",
+                    "\"StintOdo\":", "\"StintOdoLocalUnit\":", "\"SessionOdo\":", "\"SessionOdoLocalUnit\":" })
+                    Assert.IsTrue(line.Contains(value), value);
+                Assert.IsFalse(line.Contains("private"));
+
+                SetPrivateField(plugin, "_lastDiagnosticSampleUtc", DateTime.MinValue);
+                status.RawData = new { IsReplayPlaying = true, Graphics = new { Status = "AC_REPLAY" } };
+                plugin.DataUpdate(manager, ref data);
+                Assert.IsTrue(GetPrivateField<System.Threading.Tasks.Task>(plugin, "_diagnosticWrite").Wait(5000));
+                string[] lines = File.ReadAllLines(path);
+                Assert.AreEqual(2, lines.Length);
+                Assert.IsTrue(lines[1].Contains("disposition=Replay"));
+                Assert.IsTrue(lines[1].Contains("AC_REPLAY"));
+                Assert.IsFalse(plugin.IsTelemetryActive);
+            }
+            finally
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+
+        [TestMethod]
+        public void RallyLogging_ReplayWithMissingPagesStillShowsAvailableValues()
+        {
+            var profile = AffinityGameProfileRegistry.CreateDefault().Resolve("AssettoCorsaRally");
+            var status = CreateStatus(0, 2000, 0, 0);
+            status.RawData = new { Graphics = new { Status = "AC_REPLAY", DistanceTraveled = 0 } };
+            string log = profile.GetDebugTelemetry(status);
+            Assert.IsTrue(log.Contains("\"Status\":\"AC_REPLAY\""), log);
+            Assert.IsTrue(log.Contains("\"DistanceTraveled\":0"), log);
+            Assert.IsTrue(log.Contains("\"StaticInfo\":null"), log);
+            Assert.IsTrue(log.Contains("\"Physics\":null"), log);
+        }
+
+        private sealed class RallyRun
+        {
+            public readonly AffinityPlugin Plugin = new AffinityPlugin();
+            public readonly TestStatusData Status = CreateStatus(0, 9513.66, 0, 72);
+            public readonly PluginManager Manager;
+            public GameData Data;
+            private int _packet;
+
+            public RallyRun(string stage = "Alsace La Mossig")
+            {
+                Manager = CreatePluginManager(Plugin);
+                SetProperty(Status, "TrackName", stage);
+                SetProperty(Status, "CarModel", "Mini Cooper S 1275");
+                Data = CreateGameData(Status, Guid.NewGuid());
+                SetMemberValue(Data, "GameName", "AssettoCorsaRally");
+            }
+
+            public void Sample(double meters, double position = 0, double seconds = 0.5, bool duplicate = false,
+                string state = "AC_OFF", double multiplier = 0, bool setup = false, string clock = "00:00.000")
+            {
+                if (!duplicate) _packet++;
+                Status.RawData = new
+                {
+                    Graphics = new { PacketId = _packet, Status = state, ReplayTimeMultiplier = multiplier,
+                        IsSetupMenuVisible = setup ? 1 : 0, DistanceTraveled = position, CurrentTime = clock },
+                    Physics = new { PacketId = _packet }
+                };
+                SetProperty(Status, "StintOdo", meters);
+                SetProperty(Status, "TrackPositionMeters", position);
+                SetPrivateField(Plugin, "_lastSessionSampleUtc", DateTime.UtcNow.AddSeconds(-seconds));
+                Plugin.DataUpdate(Manager, ref Data);
+            }
+
+            public void Disconnect()
+            {
+                var stopped = new GameData();
+                SetPrivateField(Plugin, "_lastSessionSampleUtc", DateTime.UtcNow.AddSeconds(-1));
+                Plugin.DataUpdate(Manager, ref stopped);
+            }
+        }
+
+        [DataTestMethod]
+        [DataRow(false, false)]
+        [DataRow(false, true)]
+        [DataRow(true, false)]
+        [DataRow(true, true)]
+        public void DataUpdate_RallyUsesMetricStintCounterInBothUnitSystems(bool imperial, bool displayMiles)
+        {
+            var run = new RallyRun();
+            run.Plugin.Settings.DisplayInMiles = displayMiles;
+            SetProperty(run.Status, "SpeedKmh", 60.0);
+            run.Sample(0, 4605.24);
+            SetProperty(run.Status, "SpeedKmh", 84.0);
+            SetProperty(run.Status, "StintOdoLocalUnit", imperial ? 6.213712 : 10.0);
+            SetProperty(run.Status, "SessionOdo", imperial ? 6.213712 : 10.0);
+            SetProperty(run.Status, "SessionOdoLocalUnit", 0.0);
+            run.Sample(10, 4615.24);
+            AssertDashboardDistances(run.Manager, 0.01, 0.01, 0.01);
+        }
+
+        [TestMethod]
+        public void DataUpdate_RallyNeverUsesPositionOrLapFloorsForMissingStalledOrResetCounters()
+        {
+            var run = new RallyRun();
+            run.Sample(double.NaN, 100);
+            run.Sample(double.PositiveInfinity, 200);
+            run.Sample(80, 300);
+            run.Sample(80, 310);
+            Assert.AreEqual(0, run.Plugin.SessionDistanceKm);
+            run.Sample(100, 320);
+            run.Sample(0, 10);
+            run.Sample(10, 20);
+            run.Sample(-1, 1000);
+            run.Sample(500, 1300);
+            run.Sample(510, 1310);
+            run.Sample(700, 1500); // Implausible change in half a second.
+            run.Sample(710, 1510);
+            double time = run.Plugin.CurrentContextUsedTime;
+            run.Sample(720, 1520, seconds: 8);
+            Assert.AreEqual(time, run.Plugin.CurrentContextUsedTime);
+            run.Sample(730, 1530);
+            Assert.AreEqual(0.060, run.Plugin.SessionDistanceKm, 0.000001);
+        }
+
+        [TestMethod]
+        public void DataUpdate_RallyDoesNotCreditStaleMovementOnTheNextFreshPacket()
+        {
+            var run = new RallyRun();
+            run.Sample(0);
+            run.Sample(10, duplicate: true);
+            run.Sample(20);
+            Assert.AreEqual(0, run.Plugin.CurrentContextDistanceKm);
+            Assert.AreEqual(0, run.Plugin.CurrentContextUsedTime);
+
+            run.Sample(30);
+            Assert.AreEqual(0.010, run.Plugin.CurrentContextDistanceKm, 0.000001);
+            Assert.AreEqual(0.5, run.Plugin.CurrentContextUsedTime, 0.1);
+        }
+
+        [DataTestMethod]
+        [DataRow("Alsace Obersteigen")]
+        [DataRow("Livigno Circuit Main Circuit")]
+        public void DataUpdate_RallyIgnoresInactiveAndReplayIntervalsAndReanchorsOnReturn(string stage)
+        {
+            var run = new RallyRun(stage);
+            run.Sample(0);
+            run.Sample(10);
+            double time = run.Plugin.CurrentContextUsedTime;
+            run.Sample(15, duplicate: true);
+            Assert.AreEqual(time, run.Plugin.CurrentContextUsedTime);
+            Assert.AreEqual(0.010, run.Plugin.CurrentContextDistanceKm, 0.000001);
+
+            void Exclude(Action sample)
+            {
+                sample();
+                Assert.IsFalse(run.Plugin.IsTelemetryActive);
+                Assert.AreEqual(time, run.Plugin.CurrentContextUsedTime);
+                Assert.AreEqual(0.010, run.Plugin.CurrentContextDistanceKm, 0.000001);
+                run.Sample(100);
+                Assert.IsTrue(run.Plugin.IsTelemetryActive);
+                Assert.AreEqual(time, run.Plugin.CurrentContextUsedTime);
+                Assert.AreEqual(0.010, run.Plugin.CurrentContextDistanceKm, 0.000001);
+            }
+
+            foreach (string flag in new[] { "GamePaused", "GameInMenu", "Spectating", "GameReplay" })
+            {
+                Exclude(() =>
+                {
+                    SetMemberValue(run.Data, flag, true);
+                    run.Sample(110);
+                    SetMemberValue(run.Data, flag, false);
+                });
+            }
+            Exclude(() => run.Sample(110, state: "AC_PAUSE"));
+            Exclude(() =>
+            {
+                SetProperty(run.Status, "Spectating", true);
+                run.Sample(110);
+                SetProperty(run.Status, "Spectating", false);
+            });
+            Exclude(() => run.Sample(110, setup: true));
+            Exclude(() => run.Sample(110, state: "AC_REPLAY"));
+            Exclude(() => run.Sample(95, multiplier: -1));
+            Exclude(() => run.Sample(110, multiplier: 0.5));
+            Exclude(() => run.Sample(110, multiplier: 2));
+            run.Sample(110);
+            Assert.AreEqual(0.020, run.Plugin.CurrentContextDistanceKm, 0.000001);
+            Assert.IsTrue(run.Plugin.CurrentContextUsedTime > time);
+        }
+
+        [TestMethod]
+        public void DataUpdate_RallyPersistsPartialAttemptsAndSeparateRoutesWithoutStaleReconnects()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                using var repository = new AffinitySqliteRepository(Path.Combine(dir, "distance.db"));
+                repository.Initialize();
+                var run = new RallyRun("Wales Severn");
+                SetPrivateField(run.Plugin, "_sqliteRepository", repository);
+                run.Sample(500, 215);
+                run.Sample(510, 225);
+                double time = run.Plugin.CurrentContextUsedTime;
+                run.Disconnect();
+                SetMemberValue(run.Data, "SessionId", Guid.NewGuid());
+                run.Sample(0, 225);
+                run.Disconnect();
+                run.Sample(0, 225);
+                run.Sample(0.25, 225);
+                Assert.AreEqual(time, run.Plugin.CurrentContextUsedTime);
+                Assert.AreEqual(0.010, run.Plugin.CurrentContextDistanceKm, 0.000001);
+                run.Disconnect();
+                SetMemberValue(run.Data, "SessionId", Guid.NewGuid());
+                run.Sample(0, 215);
+                Assert.AreEqual(time, run.Plugin.CurrentContextUsedTime);
+                run.Sample(0.25, 215);
+                run.Sample(10, 225);
+                run.Sample(10.01, 88); // Recovery.
+                run.Sample(20.01, 98);
+                run.Sample(30.01, 88); // Reverse.
+                Assert.AreEqual(0.04001, run.Plugin.CurrentContextDistanceKm, 0.000001);
+                SetProperty(run.Status, "TrackName", "Alsace La Mossig");
+                run.Sample(40, 258);
+                run.Sample(50, 268);
+                SetProperty(run.Status, "TrackName", "Alsace Obersteigen");
+                run.Sample(60, 4605);
+                run.Sample(70, 4615);
+                SetProperty(run.Status, "CarModel", "Subaru Impreza S3");
+                run.Sample(80, 4605);
+                run.Sample(90, 4615);
+                SetProperty(run.Status, "IsSessionRestart", true);
+                run.Sample(100, 4605);
+                SetProperty(run.Status, "IsSessionRestart", false);
+                run.Sample(110, 4615);
+                SetProperty(run.Status, "TrackName", "Livigno Circuit Main Circuit");
+                SetProperty(run.Status, "TrackLength", 923.57);
+                run.Sample(120, 920, clock: "01:06.124");
+                run.Sample(130, 6);
+                SetProperty(run.Status, "CompletedLaps", 1);
+                run.Sample(140, 16);
+                run.Disconnect();
+
+                var sessions = repository.GetPatternSessions(DateTime.UtcNow.AddMinutes(-5), DateTime.UtcNow.AddMinutes(5));
+                Assert.AreEqual(7, sessions.Count);
+                Assert.IsTrue(sessions.All(row => row.GameName == "AssettoCorsaRally"));
+                Assert.AreEqual(2, sessions.Count(row => row.TrackName == "Wales Severn"));
+                Assert.AreEqual(2, sessions.Count(row => row.CarModel == "Subaru Impreza S3" && row.TrackName == "Alsace Obersteigen"));
+                Assert.AreEqual(20, sessions.Single(row => row.TrackName == "Livigno Circuit Main Circuit").DistanceMeters, 0.001);
+                var live = AffinitySummaryBuilder.BuildSnapshot(GetPrivateField<AffinityDatabase>(run.Plugin, "_database"), false, null);
+                var saved = AffinitySummaryBuilder.BuildSnapshot(repository.GetDistanceSummaries(), true, null);
+                Assert.AreEqual(0.10001, live.TotalDistanceKm, 0.000001);
+                Assert.AreEqual(live.TotalDistanceKm, saved.TotalDistanceKm, 0.000001);
+                Assert.AreEqual(live.TotalUsedTime, saved.TotalUsedTime, 0.000001);
+                Assert.IsTrue(saved.TotalUsedTime >= 5.5);
+                var tab = saved.GameTabs.Single();
+                Assert.AreEqual(4, tab.TrackSummaries.Count);
+                Assert.AreEqual(live.TotalDistanceKm / 1.609344, tab.TotalDistanceDisplay, 0.000001);
+            }
+            finally
+            {
+                Directory.Delete(dir, true);
+            }
+        }
+
+        [TestMethod]
         public void DataUpdate_Ams2ComparesOdometerAcrossActiveFramesAndSeparatesCars()
         {
             string directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
@@ -1967,6 +2269,8 @@ namespace Affinity.Tests
             public bool AcceptsInitialPositionSnap => false;
 
             public bool UsesLapCounterDistanceFloor => false;
+
+            public bool UsesDiagnosticSamples => false;
 
             public bool TryGetTelemetrySampleSequence(StatusDataBase status, out long sampleSequence)
             {

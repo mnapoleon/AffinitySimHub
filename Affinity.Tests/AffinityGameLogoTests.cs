@@ -29,6 +29,8 @@ namespace Affinity.Tests
             Assert.AreEqual("244210.jpg", AffinityPlugin.TryGetGameLogoFileName("AssettoCorsa"));
             Assert.AreEqual("805550.jpg", AffinityPlugin.TryGetGameLogoFileName("AssettoCorsaCompetizione"));
             Assert.AreEqual("3058630.jpg", AffinityPlugin.TryGetGameLogoFileName("AssettoCorsaEVO"));
+            Assert.AreEqual("3917090.jpg", AffinityPlugin.TryGetGameLogoFileName("AssettoCorsaRally"));
+            Assert.AreEqual("3917090.jpg", AffinityPlugin.TryGetGameLogoFileName("Assetto Corsa Rally"));
             Assert.AreEqual("1066890.jpg", AffinityPlugin.TryGetGameLogoFileName("Automobilista2"));
             Assert.AreEqual("iRacing.jpg", AffinityPlugin.TryGetGameLogoFileName("IRacing"));
             Assert.AreEqual("299970.jpg", AffinityPlugin.TryGetGameLogoFileName("ProjectMotorRacing"));

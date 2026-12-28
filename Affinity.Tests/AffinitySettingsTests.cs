@@ -94,6 +94,30 @@ namespace Affinity.Tests
         }
 
         [TestMethod]
+        public void RallyLogging_IsOptInAndSurvivesSettingsInitialization()
+        {
+            var plugin = new AffinityPlugin();
+            void Refresh()
+            {
+                foreach (string name in new[] { "EnsureDefaultGameDebugLoggingSettings", "RefreshGameDebugLoggingOptions" })
+                    typeof(AffinityPlugin).GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic).Invoke(plugin, null);
+            }
+
+            Refresh();
+            const string key = "assettocorsarally";
+            Assert.IsTrue(plugin.Settings.GameDebugLogging.ContainsKey(key));
+            var option = plugin.GameDebugLoggingOptions.Single(entry => entry.SettingsKey == key);
+            Assert.AreEqual("Assetto Corsa Rally", option.DisplayName);
+            Assert.IsFalse(option.IsEnabled);
+            option.IsEnabled = true;
+            Refresh();
+            Assert.IsTrue(plugin.GameDebugLoggingOptions.Single(entry => entry.SettingsKey == key).IsEnabled);
+            var profile = AffinityGameProfileRegistry.CreateDefault().Resolve("Assetto Corsa Rally");
+            Assert.AreEqual(key, profile.SettingsKey);
+            Assert.IsTrue(profile.IsSupported);
+        }
+
+        [TestMethod]
         public void RefreshGameDebugLoggingOptions_MatchesSupportedProfilesInDisplayNameOrder()
         {
             AffinityPlugin plugin = new AffinityPlugin();

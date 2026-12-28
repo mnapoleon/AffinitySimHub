@@ -54,6 +54,7 @@ The plugin currently recognizes:
 - Assetto Corsa
 - Assetto Corsa Competizione
 - Assetto Corsa EVO
+- Assetto Corsa Rally
 - Automobilista 2
 - iRacing
 - Le Mans Ultimate
@@ -62,7 +63,7 @@ The plugin currently recognizes:
 - RaceRoom Racing Experience
 - Richard Burns Rally (RallySimFans)
 
-These ten entries are the concrete profiles in `AffinityGameProfileRegistry.SupportedProfiles`, which is the supported-game catalog used by runtime tracking, settings, debug logging, logos, and summary display. Matching is alphanumeric and case-insensitive. Runtime aliases include `R3E` and `RRRE` for RaceRoom; LMU runtime telemetry must resolve as `LMU`, while `Le Mans Ultimate` is retained only as a logo lookup alias.
+These eleven entries are the concrete profiles in `AffinityGameProfileRegistry.SupportedProfiles`, which is the supported-game catalog used by runtime tracking, settings, debug logging, logos, and summary display. Matching is alphanumeric and case-insensitive. Runtime aliases include `R3E` and `RRRE` for RaceRoom; LMU runtime telemetry must resolve as `LMU`, while `Le Mans Ultimate` is retained only as a logo lookup alias.
 
 ## How It Works
 
@@ -74,7 +75,7 @@ At runtime, the plugin follows this loop:
 2. Affinity loads settings, persisted totals, and the Assetto Corsa track-name map.
 3. SimHub repeatedly calls `DataUpdate()` with live telemetry.
 4. Affinity resolves the active `game / car / track` context.
-5. It computes session progress, adds only valid forward distance deltas, and accumulates used time.
+5. It computes session progress, counts movement according to the game's distance rules, and accumulates used time.
 6. It periodically upserts SQLite session totals, refreshes UI summaries, and writes a rolling database backup when SimHub shuts down cleanly.
 
 The main entry point is [AffinityPlugin.cs](Affinity/AffinityPlugin.cs).
@@ -119,6 +120,8 @@ The distance engine retains support for these internal session sources:
 - `ProfileCounter`
 
 AC EVO uses raw `Graphics.current_km` when a valid reading is available at session start, including zero. Affinity accumulates positive changes in the counter and re-anchors after a decrease, so garage returns and session restarts do not erase previously recorded distance. Missing or invalid samples during a counter-based session cause a new baseline on the next valid sample; distance during that gap is not estimated. If the counter is unavailable at session start, that session uses stateful derived distance instead. The source does not switch mid-session, avoiding double counting. Replays remain subject to the normal replay filter.
+
+Assetto Corsa Rally counts driving on full stages, shorter sections, reverse layouts and circuits. Backing up and driving a section again after recovery both count. A recovery jump alone adds no distance. Restarting keeps the previous attempt if you drove at least one metre. Affinity uses SimHub’s metric `StintOdo` regardless of the units you choose in either app.
 
 Richard Burns Rally uses SimHub's metric `StintOdo` as a profile counter, so reverse movement and unfinished attempts count without interpreting a stage restart as a circuit lap. Invalid counter readings suspend tracking until a fresh baseline is available. Live RSF validation confirmed cumulative mileage across a relaunch and a completed 6.2 km stage that recorded approximately 6.50 km of driving. This supports the distance units; it is not a precision calibration.
 
@@ -276,6 +279,8 @@ The **Settings** header shows your plugin version and database path. Choose **Ki
 
 To troubleshoot a game, turn on **Log telemetry** and select it under **Per-game logging**. Affinity writes a separate [debug log](#runtime-files) for each selected game. Turning logging off preserves your selections.
 
+For **Assetto Corsa Rally**, the optional log at `PluginsData\Affinity\Affinity.distance.debug.assettocorsarally.log` records up to one snapshot per second. It includes the session ID, telemetry state, all four SimHub odometer readings and the raw `StaticInfo`, `Graphics` and `Physics` fields. Affinity omits the player's name, surname and nickname. Turn logging off after testing to limit file growth.
+
 Select **Save** to keep your choices and check the message beside the buttons. **Restore Defaults** saves lime and lavender, selects kilometers and turns off logging for every game. Affinity stores settings separately, so your driving history stays intact.
 
 ![Settings in a local build with Miles selected and telemetry logging enabled for iRacing only](site/assets/screenshots/settings-tab-v2.png)
@@ -294,7 +299,8 @@ Key files and folders:
 - [Affinity\AffinityPlugin.cs](Affinity/AffinityPlugin.cs): plugin runtime, persistence, telemetry handling
 - [Affinity\AffinitySummaryBuilder.cs](Affinity/AffinitySummaryBuilder.cs): summary aggregation and UI-facing snapshot creation
 - [Affinity\AffinityGameProfiles.cs](Affinity/AffinityGameProfiles.cs): profile contract, shared defaults, normalization, and registry
-- [Affinity\AffinityGameProfileImplementations.cs](Affinity/AffinityGameProfileImplementations.cs): the ten supported simulator profiles
+- [Affinity\AffinityGameProfileImplementations.cs](Affinity/AffinityGameProfileImplementations.cs): simulator profiles
+- [Affinity\AssettoCorsaRallyProfile.cs](Affinity/AssettoCorsaRallyProfile.cs) for Rally telemetry, distance and diagnostics
 - [Affinity\AffinityReplayDetector.cs](Affinity/AffinityReplayDetector.cs): shared reflection-based replay probes
 - [Affinity\AffinityDatabase.cs](Affinity/AffinityDatabase.cs): persisted storage and summary models
 - [Affinity\AffinitySimHub.xaml](Affinity/AffinitySimHub.xaml): SimHub settings/data UI

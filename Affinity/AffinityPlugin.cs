@@ -10,6 +10,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -123,6 +124,10 @@ namespace Affinity
         private double _sessionLapCounterDistanceBaselineMeters;
         private double _profileCounterLastMeters = -1.0;
         private double _profileCounterSessionMeters;
+        private ILiveCounterProfile _liveCounterProfile;
+        private long? _liveCounterSequence;
+        private bool _liveCounterNeedsBaseline;
+        private double _liveCounterSpeedKmh;
         private string _settingsPath = string.Empty;
         private string _databasePath = string.Empty;
         private string _legacyDatabasePath = string.Empty;
@@ -170,6 +175,8 @@ namespace Affinity
         private double _pendingMetersSinceSave;
         private double _pendingUsedTimeSecondsSinceSave;
         private DateTime _lastTelemetryDebugLogUtc = DateTime.MinValue;
+        private DateTime _lastDiagnosticSampleUtc = DateTime.MinValue;
+        private Task _diagnosticWrite = Task.CompletedTask;
         private DateTime _lastSessionSampleUtc = DateTime.MinValue;
         private readonly AffinityOverviewTab _overviewTab = new AffinityOverviewTab();
 
@@ -679,6 +686,12 @@ namespace Affinity
                     TrackNameWithConfig = trackNameWithConfig,
                     RuntimeState = _gameRuntimeState
                 });
+                if (profile.UsesDiagnosticSamples)
+                {
+                    string path = GetDebugLogPathForSettingsKey(profile.SettingsKey);
+                    pluginManager.SetPropertyValue("Affinity.DebugLogPath", GetType(), path);
+                    LogDiagnosticSample(profile, data, disposition, path, now);
+                }
                 if (disposition == TelemetryDisposition.Replay ||
                     disposition == TelemetryDisposition.Inactive)
                 {
@@ -734,12 +747,35 @@ namespace Affinity
                 int completedLaps = Math.Max(0, data.NewData.CompletedLaps);
                 bool shouldDebugTelemetry = ShouldDebugTelemetry(profile);
                 DateTime previousSampleUtc = _lastSessionSampleUtc;
-                bool bucketTimeUpdated = AccumulateActiveSessionTime(now);
-
                 bool activeContextChanged =
                     !string.Equals(_activeContextKey, contextKey, StringComparison.OrdinalIgnoreCase) ||
                     _activeSessionId != sessionId ||
                     data.NewData.IsSessionRestart;
+                if (profile is ILiveCounterProfile)
+                {
+                    long? sequence = profile.TryGetTelemetrySampleSequence(data.NewData, out long packet)
+                        ? packet : (long?)null;
+                    if (!activeContextChanged && sequence.HasValue && sequence == _liveCounterSequence)
+                    {
+                        // SimHub can integrate the last speed while physics is frozen.
+                        // Don't credit that movement or its time when packets resume.
+                        if (!profile.TryGetDistanceCounterMeters(data.NewData, out double repeatedMeters) ||
+                            repeatedMeters != _profileCounterLastMeters)
+                        {
+                            _liveCounterNeedsBaseline = true;
+                        }
+                        return;
+                    }
+                    if (!activeContextChanged && (_liveCounterNeedsBaseline || sequence < _liveCounterSequence))
+                    {
+                        _profileCounterLastMeters = -1;
+                        _lastSessionSampleUtc = now;
+                    }
+                    _liveCounterNeedsBaseline = false;
+                    _liveCounterSequence = sequence;
+                }
+
+                bool bucketTimeUpdated = AccumulateActiveSessionTime(now, continuingSession: !activeContextChanged);
                 bool promotedAccTrackContext = false;
                 if (activeContextChanged && !data.NewData.IsSessionRestart)
                 {
@@ -812,6 +848,8 @@ namespace Affinity
                     _activeSessionStartedUtc = now;
                     _lapCounterDistanceFloorDisabled = false;
                     _sessionDistanceSource = ResolveSessionDistanceSource(profile, data.NewData);
+                    _liveCounterProfile = profile as ILiveCounterProfile;
+                    _liveCounterSpeedKmh = data.NewData.SpeedKmh;
                     _odometerState = odometerProfile == null ? null : new AffinityOdometerState
                     {
                         PreviousKm = odometerKm,
@@ -922,7 +960,20 @@ namespace Affinity
                     }
                     else if (_sessionDistanceSource == SessionDistanceSource.ProfileCounter)
                     {
-                        absoluteSessionMeters = UpdateProfileCounterDistance(profile, data.NewData);
+                        absoluteSessionMeters = UpdateProfileCounterDistance(profile, data.NewData, (now - previousSampleUtc).TotalSeconds);
+                        // Keep short reconnects out of both the live summaries and SQLite.
+                        // Release the whole run, including startup time, at the first metre.
+                        if (_liveCounterProfile != null && _lastObservedSessionMeters < MinimumPersistedSessionMeters)
+                        {
+                            if (absoluteSessionMeters < MinimumPersistedSessionMeters)
+                            {
+                                absoluteSessionMeters = 0;
+                            }
+                            else
+                            {
+                                RecordBucketTime(now, _activeSessionUsedTimeSeconds);
+                            }
+                        }
                     }
                     else if (usesStatefulDerivedDistance)
                     {
@@ -1156,6 +1207,7 @@ namespace Affinity
 
         public void End(PluginManager pluginManager)
         {
+            _diagnosticWrite.Wait(TimeSpan.FromSeconds(2));
             AccumulateActiveSessionTime(DateTime.UtcNow);
             FinalizeActiveSession(refreshSummaries: false);
             _sqliteRepository?.Dispose();
@@ -1916,7 +1968,8 @@ namespace Affinity
 
         private SessionDistanceSource ResolveSessionDistanceSource(IAffinityGameProfile profile, StatusDataBase status)
         {
-            if (profile is IOdometerProfile || (profile != null && profile.TryGetDistanceCounterMeters(status, out _)))
+            if (profile is IOdometerProfile || profile is ILiveCounterProfile ||
+                (profile != null && profile.TryGetDistanceCounterMeters(status, out _)))
             {
                 return SessionDistanceSource.ProfileCounter;
             }
@@ -1989,7 +2042,7 @@ namespace Affinity
                 profile?.DistanceMode == AffinityDistanceMode.Derived;
         }
 
-        private double UpdateProfileCounterDistance(IAffinityGameProfile profile, StatusDataBase status)
+        private double UpdateProfileCounterDistance(IAffinityGameProfile profile, StatusDataBase status, double seconds)
         {
             if (profile == null || !profile.TryGetDistanceCounterMeters(status, out double currentMeters))
             {
@@ -1997,17 +2050,56 @@ namespace Affinity
                 return _profileCounterSessionMeters;
             }
 
-            if (_profileCounterLastMeters >= 0.0 && currentMeters >= _profileCounterLastMeters)
+            double delta = currentMeters - _profileCounterLastMeters;
+            if (_profileCounterLastMeters >= 0 && delta > 0 &&
+                (_liveCounterProfile == null || (seconds <= MaxCountedTelemetryGapSeconds &&
+                    _liveCounterProfile.IsPlausibleDelta(delta, _liveCounterSpeedKmh, status.SpeedKmh, seconds))))
             {
-                _profileCounterSessionMeters += currentMeters - _profileCounterLastMeters;
+                _profileCounterSessionMeters += delta;
             }
+            _liveCounterSpeedKmh = status.SpeedKmh;
             _profileCounterLastMeters = currentMeters;
             return _profileCounterSessionMeters;
         }
 
+        private void LogDiagnosticSample(IAffinityGameProfile profile, GameData data,
+            TelemetryDisposition disposition, string path, DateTime now)
+        {
+            if (!Settings.EnableDebugLogging || string.IsNullOrEmpty(path) ||
+                !Settings.GameDebugLogging.TryGetValue(profile.SettingsKey, out bool enabled) || !enabled ||
+                (now - _lastDiagnosticSampleUtc).TotalSeconds < 1 || !_diagnosticWrite.IsCompleted)
+            {
+                return;
+            }
+
+            _lastDiagnosticSampleUtc = now;
+            try
+            {
+                // Capture mutable SimHub values now. Only the immutable line goes to the writer.
+                string line = $"{now:o} reason=diagnostic game=\"{data.GameName}\" sessionId={data.SessionId} " +
+                    $"gamePaused={data.GamePaused} gameInMenu={data.GameInMenu} disposition={disposition} " +
+                    profile.GetDebugTelemetry(data.NewData);
+                _diagnosticWrite = Task.Run(() =>
+                {
+                    try
+                    {
+                        AppendDebugLine(path, line);
+                    }
+                    catch (Exception ex)
+                    {
+                        SimHub.Logging.Current.Warn($"Affinity - Failed to write diagnostic sample: {ex.Message}");
+                    }
+                });
+            }
+            catch (Exception ex)
+            {
+                SimHub.Logging.Current.Warn($"Affinity - Failed to capture diagnostic sample: {ex.Message}");
+            }
+        }
+
         private bool ShouldDebugTelemetry(IAffinityGameProfile profile)
         {
-            if (!Settings.EnableDebugLogging)
+            if (!Settings.EnableDebugLogging || profile?.UsesDiagnosticSamples == true)
             {
                 return false;
             }
@@ -2418,6 +2510,9 @@ namespace Affinity
 
         private void ResetActiveSession(bool clearContext)
         {
+            _liveCounterProfile = null;
+            _liveCounterSequence = null;
+            _liveCounterNeedsBaseline = false;
             _profileCounterLastMeters = -1.0;
             _profileCounterSessionMeters = 0.0;
             _debugSpeedDistance.Reset();
@@ -2669,8 +2764,15 @@ namespace Affinity
             OnPropertyChanged(nameof(TotalUsedTimeDisplay));
         }
 
-        private bool AccumulateActiveSessionTime(DateTime now)
+        private bool AccumulateActiveSessionTime(DateTime now, bool continuingSession = false)
         {
+            // Only a second live frame in the same run confirms a countable interval.
+            // A disconnected or replay frame must not add time to a stale reconnect.
+            if (_liveCounterProfile != null && !continuingSession)
+            {
+                return false;
+            }
+
             if (_lastSessionSampleUtc == DateTime.MinValue || string.IsNullOrWhiteSpace(_activeContextKey))
             {
                 _lastSessionSampleUtc = now;
@@ -2684,13 +2786,23 @@ namespace Affinity
                 return false;
             }
 
+            _activeSessionUsedTimeSeconds += elapsedSeconds;
+            if (_liveCounterProfile != null && _lastObservedSessionMeters < MinimumPersistedSessionMeters)
+            {
+                return false;
+            }
+
+            RecordBucketTime(now, elapsedSeconds);
+            return true;
+        }
+
+        private void RecordBucketTime(DateTime now, double elapsedSeconds)
+        {
             TrackBucket bucket = GetOrCreateTrackBucket(CurrentGameName, CurrentCarModel, CurrentTrackName, CurrentTrackNameWithConfig);
             bucket.UsedTime += elapsedSeconds;
             bucket.LastUpdatedUtc = now;
-            _activeSessionUsedTimeSeconds += elapsedSeconds;
             _pendingUsedTimeSecondsSinceSave += elapsedSeconds;
             CurrentContextUsedTime = bucket.UsedTime;
-            return true;
         }
 
         private void RefreshLiveSummariesIfNeeded(bool force)
@@ -2743,7 +2855,7 @@ namespace Affinity
                 sessionDistanceMeters,
                 sessionTimeDrivenSeconds);
 
-            if (refreshSummaries)
+            if (refreshSummaries || _liveCounterProfile != null)
             {
                 RefreshLiveSummariesIfNeeded(force: true);
             }

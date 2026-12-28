@@ -30,13 +30,13 @@ The stored identities remain the telemetry-provided game, car, track, and track-
 
 ## Ownership Boundary
 
-`AffinityGameProfileRegistry.SupportedProfiles` is the catalog of the ten shipped simulators. Each immutable `IAffinityGameProfile` owns its simulator's aliases and metadata, display rules, telemetry classification, distance capabilities, and anomaly decisions. `AffinityGameProfileBase` provides shared defaults, including stateful derived distance and the call to shared replay detection.
+`AffinityGameProfileRegistry.SupportedProfiles` is the catalog of the eleven shipped simulators. Each immutable `IAffinityGameProfile` owns its simulator's aliases and metadata, display rules, telemetry classification, distance capabilities, and anomaly decisions. `AffinityGameProfileBase` provides shared defaults, including stateful derived distance and the call to shared replay detection.
 
 `AffinityPlugin` owns all mutable work: session and distance state, the lifetime and reset of AMS2's learned participant index, bucket updates, persistence, logging and other file I/O, published properties, WPF/UI refresh, and plugin lifecycle. Profiles inspect value-context snapshots and return decisions. The AMS2 telemetry rule may update the learned index through plugin-owned runtime state passed in its context, but the plugin still owns and resets that state. Profiles do not persist data, write logs, perform I/O, or update the UI.
 
 ## Distance Tracking
 
-Most shipped profiles use `StatefulDerived` distance. AC EVO, Automobilista 2 and Richard Burns Rally can use profile-specific counters. For derived distance, Affinity reconstructs the forward path from successive positions within the lap and adjusts start/finish wraps by one track length. Only positive session-distance changes enter the current bucket. The lap counter remains available for profile decisions and RaceRoom's guarded distance floor, but it is not stored as a cumulative total.
+Most shipped profiles use `StatefulDerived` distance. AC EVO, Assetto Corsa Rally, Automobilista 2 and Richard Burns Rally can use profile-specific counters. For derived distance, Affinity reconstructs the forward path from successive positions within the lap and adjusts start/finish wraps by one track length. Only positive session-distance changes enter the current bucket. The lap counter remains available for profile decisions and RaceRoom's guarded distance floor, but it is not stored as a cumulative total.
 
 High-level flow:
 
@@ -74,7 +74,7 @@ Ignored samples include:
 - game-specific inactive telemetry such as garage or spectator state
 - game-specific raw-view states where the simulator keeps emitting telemetry for a watched car or replay camera while the player's race session is still open
 
-When a filtered sample arrives, Affinity finalizes and resets any pending active session before normal tracking continues. Debug logs report generic replay detection as `replay-ignored` and game-specific inactive or raw replay detection as `inactive-ignored`.
+When a filtered sample arrives, Affinity finalizes and resets any pending active session before normal tracking continues. Rally records the disposition in its diagnostic snapshots. Other profiles report generic replay detection as `replay-ignored` and game-specific inactive or raw replay detection as `inactive-ignored`.
 
 `AffinityReplayDetector`, called by the base profile, currently checks only these reflection-based signals:
 
@@ -86,11 +86,11 @@ When a filtered sample arrives, Affinity finalizes and resets any pending active
 - raw status `IsReplayPlaying`
 - nested raw `Telemetry.IsReplayPlaying`
 
-These probes are shared by all resolved profiles, including the unsupported fallback. They are the implemented classification signals, not a guarantee that every simulator or every replay mode exposes one of them. AMS2, RaceRoom, LMU, and RBR add only the concrete classifications documented below.
+These probes are shared by all resolved profiles, including the unsupported fallback. They are the implemented classification signals, not a guarantee that every simulator or every replay mode exposes one of them. Assetto Corsa Rally, AMS2, RaceRoom, LMU, and RBR add only the concrete classifications documented below.
 
 ## Shipped Profile Rules
 
-Shared rules for all ten supported profiles:
+Shared rules for all supported profiles:
 
 - profile-selected distance source
 - shared replay classification
@@ -106,6 +106,7 @@ The engine still contains internal automatic and raw-`SessionOdo` source machine
 | Assetto Corsa (`assettocorsa`) | Uses the plugin-loaded classic AC track map; duplicates the full track display into both circuit columns. | Shared stateful behavior; no profile-specific anomaly decision. |
 | Assetto Corsa Competizione (`assettocorsacompetizione`) | Duplicates the full track display into both circuit columns; can promote a compact track code to a longer descriptive context in the same session. | Shared stateful behavior; no profile-specific anomaly decision. |
 | Assetto Corsa EVO (`assettocorsaevo`) | Uses default circuit/layout splitting and does not use the classic AC track map. | Prefers the raw `Graphics.current_km` counter; stateful derived fallback if unavailable at session start. |
+| Assetto Corsa Rally (`assettocorsarally`) | Keeps the raw car and stage or circuit identity. Shows the full stage name in both circuit columns. | Counts plausible increases in metric `StintOdo` in either gear. Route position, spline length and lap counts never add distance. |
 | Automobilista 2 (`automobilista2`) | After shared replay checks, rejects garage, spectator, raw `mGameState=6`, and a raw `mViewedParticipantIndex` that differs from the plugin-owned learned player index. | Uses the native `mOdometerKM` counter with a forward track-position fallback for missing or stalled readings. |
 | iRacing (`iracing`) | Uses shared replay checks, including the raw and nested `IsReplayPlaying` probes; splits on `-` and title-cases the circuit name while preserving `GP`. | Ignores a transient stopped-car reset to zero laps and zero position after material progress. |
 | Le Mans Ultimate (`lmu`) | Prefers the native player vehicle model when exposed by the raw payload; otherwise retains the existing SimHub car name. Waits for reliable car/track context instead of tracking missing or `Unknown` values; duplicates the full track display into both circuit columns. `Le Mans Ultimate` is logo-only and does not broaden runtime matching beyond `LMU`. | Ignores qualifying low-speed exit-line lap increments and placeholder session starts after exit/reset telemetry. |
@@ -115,6 +116,31 @@ The engine still contains internal automatic and raw-`SessionOdo` source machine
 | Richard Burns Rally (`rbr`) | Uses the raw car model and stage name; duplicates the stage name into both circuit columns. Rejects replay and explicitly inactive telemetry, and waits for known car/stage and a valid counter. | Uses positive changes in SimHub's `StintOdo` (metres), with the shared profile-counter reset behavior. Does not wrap stage positions or fall back to derived distance. |
 
 All alias matching removes non-alphanumeric characters and ignores case. Profile settings keys are also used for per-game debug settings and log filenames, but do not replace stored game names.
+
+### Assetto Corsa Rally
+
+`AssettoCorsaRally` and `Assetto Corsa Rally` resolve to the same profile. Affinity keeps each reported stage name, so La Mossig and Obersteigen stay separate even though they share a road. The stage clock can stop during rollout or reset at a circuit line. Neither event ends a session. A recovery can move the car backwards along the route without adding that jump to the odometer. Driving the same ground again counts.
+
+The first valid `StintOdo` reading, including zero, sets the baseline. A game, car, stage or session change, a restart, a disconnect or an excluded interval requires a fresh baseline. A decrease or implausible jump contributes zero and resets the baseline. Missing, negative or non-finite readings break continuity. A stalled counter contributes no distance. Affinity never fills gaps with route progress or estimated speed. The usual one-metre minimum keeps partial attempts and filters out brief reconnects.
+
+Affinity allows 2 m of slack plus twice the higher of the two sample speeds times the elapsed time. The doubled speed is capped at 100 m/s. Gaps over five seconds contribute neither distance nor time. When present, `Physics.PacketId` distinguishes repeated frames from fresh updates. If the counter moves while the packet ID stays frozen, the next fresh packet sets a new baseline for both distance and time. A backwards packet sequence also resets the baseline.
+
+In addition to the shared replay checks, Rally filters `AC_REPLAY`, a nonzero `ReplayTimeMultiplier`, `AC_PAUSE`, setup menus and SimHub pause, menu, garage and spectator flags. All 999 recorded samples reported `AC_OFF`, including samples taken at speed, so that value alone cannot identify inactive telemetry. Time accrues between live updates within the same attempt. Disconnects and excluded frames add no final interval.
+
+#### Checking the units
+
+In an isolated check of SimHub 9.13.15's Rally reader, two packets 0.5 seconds apart at 60 and 84 km/h gave an expected distance of 10 metres. Only the reader's speed setting changed between runs.
+
+| Speed setting | `StintOdo` | `StintOdoLocalUnit` | `SessionOdo` | `SessionOdoLocalUnit` |
+| --- | ---: | ---: | ---: | ---: |
+| km/h | 10 | 10 | 10 | 0 |
+| mph | 10 | 6.213712 | 6.213712 | 0 |
+
+The reader integrates speed over packet time and exposes `StintOdo` in metres. The earlier [Rally captures](https://github.com/mnapoleon/AffinitySimHub/issues/67) recorded only `SessionOdo`. Converting those imperial readings gave about 4.79 km on La Mossig, 4.80 km on Obersteigen, 1.13 km and 5.41 km on the two Wales Severn attempts, and 1.87 km on Livigno. Speed integration is a consistency check because the two measurements share a source. Affinity applies no conversion to `StintOdo` before storage.
+
+An offline check replayed all 999 samples using metre readings reconstructed from the imperial session counter and the recorded time intervals. The in-memory summary and a temporary SQLite database agreed on 17,991.02 m and 998.55 seconds across five attempts. Both Wales attempts were saved. The six single-frame connections added no rows. This check used reconstructed inputs because the original logger did not capture `StintOdo`.
+
+The Livigno replay produced a disconnect, a gap of about 104 seconds and one zero-odometer sample. This capture cannot establish how every replay mode behaves. For a live check, enable Rally logging and compare the four counters, session IDs and telemetry states with the saved SQLite sessions and Games tab totals. Check pause, menu, spectator mode, rewind and playback speed changes on a stage and a circuit.
 
 ### Automobilista 2 distance
 
@@ -263,7 +289,9 @@ In [Settings](README.md#settings-and-debug-logging), turn on **Log telemetry**, 
 
 Each supported profile supplies the stable settings key used by its debug toggle and filename. Unsupported games have no per-game logging key.
 
-It records:
+Rally uses a separate snapshot format. At most once per second, it records the session and telemetry state, all four odometers and the raw game fields described in [Settings and debug logging](README.md#settings-and-debug-logging). File writes run in the background.
+
+The standard log can include the following fields and events.
 
 - selected distance source
 - origin

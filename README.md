@@ -283,7 +283,7 @@ For **Assetto Corsa Rally**, the optional log at `PluginsData\Affinity\Affinity.
 
 Select **Save** to keep your choices and check the message beside the buttons. **Restore Defaults** saves lime and lavender, selects kilometers and turns off logging for every game. Affinity stores settings separately, so your driving history stays intact.
 
-![Settings in a local build with Miles selected and telemetry logging enabled for iRacing only](site/assets/screenshots/settings-tab-v2.png)
+![Settings in a local build with Miles selected and telemetry logging enabled for Assetto Corsa Rally only](site/assets/screenshots/settings-tab-v2.png)
 
 Under **Color theme**, choose **Lime and lavender** or **Classic blue and orange**. The change takes effect immediately and applies only to Affinity. Older settings files use lime and lavender until you choose a theme. Select **Save** to use your choice next time.
 

@@ -45,7 +45,7 @@ jobs:
           "target_ref=${{ github.ref_name }}" >> $env:GITHUB_OUTPUT
           "target_sha=${{ github.sha }}" >> $env:GITHUB_OUTPUT
 
-      - name: Compute beta base version
+      - name: Compute beta version
         id: version
         shell: pwsh
         run: |
@@ -56,7 +56,6 @@ jobs:
           $versions = foreach ($tag in $tagNames) {
             if ($tag -match '^v(\d+)\.(\d+)\.(\d+)$') {
               [pscustomobject]@{
-                Tag = $tag
                 Major = [int]$matches[1]
                 Minor = [int]$matches[2]
                 Patch = [int]$matches[3]
@@ -68,7 +67,6 @@ jobs:
           $targetVersions = foreach ($tag in $targetTagNames) {
             if ($tag -match '^v(\d+)\.(\d+)\.(\d+)$') {
               [pscustomobject]@{
-                Tag = $tag
                 Major = [int]$matches[1]
                 Minor = [int]$matches[2]
                 Patch = [int]$matches[3]
@@ -80,7 +78,6 @@ jobs:
             $current = $targetVersions |
               Sort-Object Major, Minor, Patch |
               Select-Object -Last 1
-            $nextTag = $current.Tag
             $nextVersion = "$($current.Major).$($current.Minor).$($current.Patch)"
           } else {
             if ($versions) {
@@ -114,15 +111,13 @@ jobs:
               }
             }
 
-            $nextTag = "v$major.$minor.$patch"
             $nextVersion = "$major.$minor.$patch"
           }
 
-          $betaLabel = "$nextTag-beta.${{ github.run_number }}"
+          $betaVersion = "$nextVersion-beta.${{ github.run_number }}"
 
-          "tag=$nextTag" >> $env:GITHUB_OUTPUT
-          "version=$nextVersion" >> $env:GITHUB_OUTPUT
-          "beta_label=$betaLabel" >> $env:GITHUB_OUTPUT
+          "version=$betaVersion" >> $env:GITHUB_OUTPUT
+          "beta_label=v$betaVersion" >> $env:GITHUB_OUTPUT
 
       - name: Restore
         shell: pwsh
@@ -130,7 +125,7 @@ jobs:
 
       - name: Build plugin
         shell: pwsh
-        run: dotnet build .\Affinity\Affinity.csproj --configuration Release --no-restore /p:SimHubInstallPath=C:\does-not-exist /p:Version=${{ steps.version.outputs.version }} /p:InformationalVersion=${{ steps.version.outputs.beta_label }}
+        run: dotnet build .\Affinity\Affinity.csproj --configuration Release --no-restore /p:SimHubInstallPath=C:\does-not-exist /p:Version=${{ steps.version.outputs.version }} /p:InformationalVersion=${{ steps.version.outputs.version }}
 
       - name: Build beta archive
         id: archive

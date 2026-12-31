@@ -382,6 +382,8 @@ Release, beta, and CI use [New-AffinityPackage.ps1](.github/scripts/New-Affinity
 
 Manual beta packages are built by [.github/workflows/beta-package.yml](.github/workflows/beta-package.yml). Run that workflow from the Actions tab, choose the semantic version bump, and download the uploaded artifact to get a ZIP payload plus matching `.sha256` file without creating a tag or GitHub release.
 
+Beta versions include the workflow run number. For example, `Affinity-v1.2.3-beta.42.zip` shows `1.2.3-beta.42` in Settings and in the `Affinity.Version` property. Stable releases show `1.2.3`.
+
 ### Verify and install a release
 
 Before extracting the ZIP into your SimHub installation folder, verify its SHA-256 value in PowerShell:

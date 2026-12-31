@@ -28,8 +28,18 @@ namespace Affinity.Tests
             AffinityPlugin plugin = new AffinityPlugin();
 
             Assert.IsTrue(
-                Regex.IsMatch(plugin.PluginVersionDisplay, @"^\d+\.\d+\.\d+$"),
-                "The Settings tab should show a major.minor.patch semantic version string without extra build metadata.");
+                Regex.IsMatch(plugin.PluginVersionDisplay, @"^\d+\.\d+\.\d+(-beta\.\d+)?$"),
+                "Settings should show the release or beta version without build metadata.");
+        }
+
+        [DataTestMethod]
+        [DataRow("1.2.3-beta.42+abcdef", "1.2.3-beta.42")]
+        [DataRow("1.2.3+abcdef", "1.2.3")]
+        [DataRow("1.2.3.0", "1.2.3")]
+        [DataRow("0.0.0-local", "0.0.0")]
+        public void PluginVersionDisplayPreservesBetaRunNumber(string version, string expected)
+        {
+            Assert.AreEqual(expected, AffinityPlugin.FormatPluginVersion(version));
         }
 
         [TestMethod]

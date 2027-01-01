@@ -47,6 +47,10 @@ namespace Affinity
 
     public class DistanceSummary
     {
+        internal TrackDisplay Display { get; set; }
+
+        internal string TrackSummaryKey => Display.SummaryKey ?? TrackNameWithConfig;
+
         internal string CarDisplayName { get; set; }
 
         public string GameName { get; set; } = string.Empty;
@@ -70,6 +74,10 @@ namespace Affinity
 
     public class TrackDistanceSummary
     {
+        internal TrackDisplay Display { get; set; }
+
+        internal string TrackSummaryKey => Display.SummaryKey ?? TrackName;
+
         public string GameName { get; set; } = string.Empty;
 
         public string TrackName { get; set; } = string.Empty;
@@ -556,7 +564,7 @@ namespace Affinity
                     return;
                 }
 
-                ApplyTrackFilter(value.TrackName);
+                ApplyTrackFilter(value.TrackSummaryKey);
             }
         }
 
@@ -657,7 +665,8 @@ namespace Affinity
             }
 
             TrackDistanceSummary selectedTrack = TrackSummaries.FirstOrDefault(summary =>
-                string.Equals(summary.TrackName, trackNameWithConfig, StringComparison.OrdinalIgnoreCase));
+                string.Equals(summary.TrackSummaryKey, trackNameWithConfig, StringComparison.OrdinalIgnoreCase) ||
+                summary.Display.Aliases?.Contains(trackNameWithConfig, StringComparer.OrdinalIgnoreCase) == true);
             if (selectedTrack == null)
             {
                 ClearFilter();
@@ -780,16 +789,20 @@ namespace Affinity
             TrackDistanceSummary selectedTrack = _selectedTrackSummary == null
                 ? null
                 : unfilteredTrackSummaries.FirstOrDefault(summary =>
-                    string.Equals(summary.TrackName, _selectedTrackSummary.TrackName, StringComparison.OrdinalIgnoreCase));
+                    string.Equals(summary.TrackSummaryKey, _selectedTrackSummary.TrackSummaryKey, StringComparison.OrdinalIgnoreCase));
             CarDistanceSummary selectedCar = _selectedCarSummary == null
                 ? null
                 : unfilteredCarSummaries.FirstOrDefault(summary =>
                     string.Equals(summary.CarModel, _selectedCarSummary.CarModel, StringComparison.OrdinalIgnoreCase));
 
-            if (_selectedTrackSummary != null && (selectedTrack == null || !TrackSummaryMatchesSearch(selectedTrack)))
+            if (selectedTrack != null && !TrackSummaryMatchesSearch(selectedTrack))
             {
-                _selectedTrackSummary = null;
                 selectedTrack = null;
+            }
+
+            if (!ReferenceEquals(_selectedTrackSummary, selectedTrack))
+            {
+                _selectedTrackSummary = selectedTrack;
                 OnPropertyChanged(nameof(SelectedTrackSummary));
             }
 
@@ -803,7 +816,7 @@ namespace Affinity
             if (selectedTrack != null)
             {
                 List<DistanceSummary> filteredRows = activeRows
-                    .Where(summary => string.Equals(summary.TrackNameWithConfig, selectedTrack.TrackName, StringComparison.OrdinalIgnoreCase))
+                    .Where(summary => string.Equals(summary.TrackSummaryKey, selectedTrack.TrackSummaryKey, StringComparison.OrdinalIgnoreCase))
                     .ToList();
                 VisibleTrackSummaries = trackSummaries;
                 VisibleCarSummaries = ApplyResultLimit(SortCarSummaries(

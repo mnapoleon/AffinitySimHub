@@ -107,15 +107,24 @@ namespace Affinity
             if (game == null)
                 return Array.Empty<OverviewShareRow>();
             double total = Metric(game);
-            double Value(DistanceSummary row) => ByTime ? row.UsedTime : row.TotalDistanceKm;
-            return game.RawSummaries.OrderByDescending(Value)
+            return game.RawSummaries
+                .GroupBy(row => new { row.CarModel, row.TrackSummaryKey })
+                .Select(group => new
+                {
+                    group.Key.CarModel,
+                    group.First().CarDisplayName,
+                    group.First().TrackDisplayName,
+                    Value = group.Sum(row => ByTime ? row.UsedTime : row.TotalDistanceKm),
+                    Miles = group.Sum(row => row.TotalDistanceMiles)
+                })
+                .OrderByDescending(row => row.Value)
                 .ThenBy(row => row.TrackDisplayName).ThenBy(row => row.CarModel)
                 .Select(row => new OverviewShareRow
                 {
                     Label = $"{row.TrackDisplayName} · {row.CarDisplayName ?? row.CarModel}",
-                    MetricDisplay = ByTime ? AffinitySummaryBuilder.FormatUsedTime(row.UsedTime)
-                        : game.DisplayInMiles ? $"{row.TotalDistanceMiles:N2} mi" : $"{row.TotalDistanceKm:N2} km",
-                    BarFraction = total > 0 ? Value(row) / total : 0
+                    MetricDisplay = ByTime ? AffinitySummaryBuilder.FormatUsedTime(row.Value)
+                        : game.DisplayInMiles ? $"{row.Miles:N2} mi" : $"{row.Value:N2} km",
+                    BarFraction = total > 0 ? row.Value / total : 0
                 }).ToList();
         }
 

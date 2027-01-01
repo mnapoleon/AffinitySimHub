@@ -15,6 +15,7 @@ foreach ($path in @(
     'System.Data.SQLite.dll'
     'x64/SQLite.Interop.dll'
     'x86/SQLite.Interop.dll'
+    'PluginsData/Affinity/rrre_track_id_map.json'
     'PluginsData/Affinity/sqlite-native/x64/SQLite.Interop.dll'
     'PluginsData/Affinity/sqlite-native/x86/SQLite.Interop.dll'
 )) {

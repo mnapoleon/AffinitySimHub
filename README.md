@@ -149,7 +149,7 @@ The detailed distance and time rules are documented in [Affinity-distance-counti
 
 Each supported simulator has an `IAffinityGameProfile`. A profile owns immutable game-specific policy: runtime and logo aliases; settings key, display name, and logo filename; track and circuit display rules; telemetry eligibility and replay exceptions; structural distance capabilities; and anomaly decisions. `AffinityGameProfileBase` supplies the shared defaults, including stateful derived distance and the call into `AffinityReplayDetector` for the replay probes that Affinity actually implements.
 
-`AffinityPlugin` remains the lifecycle and orchestration boundary. It owns mutable session and distance state, the AMS2 runtime participant state lifetime and reset, persistence, logging and file I/O, published SimHub properties, WPF/UI refresh, and session finalization/reset. Profiles receive snapshot contexts and return classifications or decisions; the AMS2 rule may learn the player index through the plugin-owned runtime state supplied in that context, but the state and its lifetime remain plugin-owned. Profiles do not perform storage, logging, file, or UI work. The Assetto Corsa track map is likewise loaded by the plugin and passed to the classic Assetto Corsa profile for display lookup.
+`AffinityPlugin` remains the lifecycle and orchestration boundary. It owns mutable session and distance state, the AMS2 runtime participant state lifetime and reset, persistence, logging and file I/O, published SimHub properties, WPF/UI refresh, and session finalization/reset. Profiles receive snapshot contexts and return classifications or decisions; the AMS2 rule may learn the player index through the plugin-owned runtime state supplied in that context, but the state and its lifetime remain plugin-owned. Profiles do not perform storage, logging, file, or UI work. The plugin loads the classic Assetto Corsa and RaceRoom track maps at startup and passes them to the game profiles for display lookup.
 
 Resolution is total: null, blank, and unknown game names return an unsupported fallback profile. The fallback participates only in shared replay classification; otherwise `DataUpdate()` reports the game as unsupported and does not start distance or time tracking. It is not a generic-support path for arbitrary simulators.
 
@@ -269,9 +269,16 @@ While SimHub is open, each game keeps its filters and selection when you switch 
 
 ### Track naming
 
-Assetto Corsa track/config identifiers are mapped to friendlier display names using [ac_track_id_map.json](Affinity/ac_track_id_map.json).
+Affinity reads the track maps when SimHub starts. Restart SimHub after changing a map.
 
-That mapping is loaded at startup by the plugin and passed to the classic Assetto Corsa profile. Other profiles own their existing circuit/layout display rules; Assetto Corsa EVO does not use the classic Assetto Corsa map.
+- Classic Assetto Corsa uses the optional [ac_track_id_map.json](Affinity/ac_track_id_map.json) next to `Affinity.dll` in the SimHub installation folder. Assetto Corsa EVO uses its own display rules.
+- RaceRoom Racing Experience (`RRRE` or `R3E`) uses [rrre_track_id_map.json](Affinity/PluginsData/Affinity/rrre_track_id_map.json). Release and beta ZIPs install it in `PluginsData\Affinity\` alongside Affinity's database. Affinity ignores any older copy beside `Affinity.dll`. Each numeric layout ID has a `circuit`, a `layout` and an `aliases` list of current and historical SimHub names.
+
+In Games, Affinity displays the circuit on the first line and the layout below it, preserving hyphens in both fields. For example, `Mid Ohio-Full`, `Mid-Ohio Sports Car Course-Full` and `1674` all show **Mid-Ohio Sports Car Course** with **Full** underneath.
+
+Affinity combines distance and time by RaceRoom layout ID in Games, the overview, driving patterns and dashboard totals. Separate IDs stay separate even if their labels match. Each session keeps its original track key in the database.
+
+If the file is missing or unreadable, a name or ID is unknown, or either display field is blank, Affinity keeps the original RaceRoom name and splits the circuit and layout at the first hyphen in the Games view. Removing the map and restarting SimHub restores the original grouping.
 
 ### Settings and debug logging
 
@@ -338,9 +345,9 @@ dotnet test .\Affinity.Tests\Affinity.Tests.csproj /p:SimHubInstallPath=C:\does-
 
 ### Live deploy into SimHub
 
-`Affinity.csproj` has a `CopyPluginToSimHub` post-build target that copies every file under `$(TargetDir)` when `SimHubInstallPath` exists. Because the build output includes `ac_track_id_map.json`, a normal build against the default live path also overwrites the installed map. Reserve that broad build/copy path for an explicit request to refresh the map.
+`Affinity.csproj` has a `CopyPluginToSimHub` post-build target that copies every file under `$(TargetDir)` when `SimHubInstallPath` exists. The build output includes `ac_track_id_map.json` and `PluginsData\Affinity\rrre_track_id_map.json`. A normal build against the default live path overwrites both installed maps. Reserve that broad build/copy path for an explicit request to refresh both maps.
 
-For routine deployment, first run the no-deploy build above. Then, from an elevated PowerShell prompt, copy the same six-file runtime manifest validated by the release and beta workflows:
+For routine development deployments, first run the no-deploy build above. Then copy the six runtime binaries from an elevated PowerShell prompt.
 
 ```powershell
 $affinityBuildOutput = (Resolve-Path '.\Affinity\bin\Debug\net48').Path
@@ -368,15 +375,15 @@ foreach ($affinityRuntimeFile in $affinityRuntimeFiles) {
 }
 ```
 
-This manifest updates the plugin and SQLite binaries while deliberately excluding `ac_track_id_map.json`; the installed map remains intact. It also excludes `Affinity.pdb`, which is not part of the release workflow's required runtime payload.
+This manifest updates the plugin and SQLite binaries and leaves installed maps intact. To install or refresh the bundled RaceRoom map separately, copy `Affinity\bin\Debug\net48\PluginsData\Affinity\rrre_track_id_map.json` to the same relative path under SimHub, starting at `PluginsData`.
 
-If SimHub is open and a DLL is locked, do not force the copy. Close or restart SimHub, then rerun the explicit copy. Use a normal build with the live `SimHubInstallPath` only when the user explicitly asks to refresh `ac_track_id_map.json` along with the full output.
+If SimHub is open and a DLL is locked, do not force the copy. Close or restart SimHub, then rerun the explicit copy. Use a normal build with the live `SimHubInstallPath` only when the user explicitly asks to refresh both track maps along with the full output.
 
 ### Release ZIP
 
 GitHub releases are built by [.github/workflows/release.yml](.github/workflows/release.yml). The release workflow builds the plugin and uploads a ZIP payload plus a matching `.sha256` file as release assets.
 
-Release, beta, and CI use [New-AffinityPackage.ps1](.github/scripts/New-AffinityPackage.ps1) to package the six runtime files and both overlays. Each template includes the `.djson`, `.metadata`, `.ressources`, and two PNG previews. Screen positions are personal, so the package leaves `OverlayLayouts` untouched. It also excludes the track map, settings, and driving history.
+Release, beta, and CI use [New-AffinityPackage.ps1](.github/scripts/New-AffinityPackage.ps1) to package the six runtime binaries, `PluginsData/Affinity/rrre_track_id_map.json` and both overlays. Each template includes the `.djson`, `.metadata`, `.ressources`, and two PNG previews. The ZIP excludes `OverlayLayouts`, the Assetto Corsa map, settings and driving history.
 
 ### Beta ZIP
 
@@ -394,7 +401,7 @@ Get-FileHash .\Affinity-v0.1.2.zip -Algorithm SHA256
 
 Compare the hash with `Affinity-v0.1.2.zip.sha256`. For a beta, unpack the GitHub artifact first and verify the ZIP inside it.
 
-1. Close SimHub. If you customized either bundled template, back it up before upgrading. Extracting the ZIP can replace files with the same names.
+1. Close SimHub. Back up any custom edits to the bundled templates or RaceRoom map before upgrading. Extracting the ZIP can replace files with the same names.
 2. Extract the ZIP contents directly into the SimHub installation folder, usually `C:\Program Files (x86)\SimHub\`. Preserve the folder structure. `Affinity.dll` should sit beside `SimHubWPF.exe`, with both overlay folders under `DashTemplates\`.
 3. Start SimHub and enable Affinity if prompted. Choose an [overlay](#affinity-distance-overlays) in Dash Studio and save your layout.
 
@@ -407,6 +414,7 @@ The project builds against committed SimHub reference assemblies under [lib/SimH
 During normal SimHub use, the important files are typically:
 
 - settings JSON
+- bundled RaceRoom map at `PluginsData\Affinity\rrre_track_id_map.json`
 - cumulative SQLite distance database and rotating backups
 - optional per-game debug logs named `Affinity.distance.debug.<game>.log`
 

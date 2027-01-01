@@ -81,7 +81,7 @@ namespace Affinity.Tests
                 ["monza_gp"] = "Monza GP"
             };
 
-            AffinitySummarySnapshot snapshot = AffinitySummaryBuilder.BuildSnapshot(database, displayInMiles: false, trackMap);
+            AffinitySummarySnapshot snapshot = AffinitySummaryBuilder.BuildSnapshot(database, displayInMiles: false, new AffinityTrackDisplayContext(trackMap));
 
             Assert.AreEqual(18.609344, snapshot.TotalDistanceKm, 0.000001);
             Assert.AreEqual(2280.0, snapshot.TotalUsedTime, 0.000001);
@@ -136,7 +136,7 @@ namespace Affinity.Tests
                 }
             };
 
-            AffinitySummarySnapshot snapshot = AffinitySummaryBuilder.BuildSnapshot(database, displayInMiles: true, assettoCorsaTrackMap: null);
+            AffinitySummarySnapshot snapshot = AffinitySummaryBuilder.BuildSnapshot(database, displayInMiles: true, trackDisplayContext: null);
             GameDistanceTab onlyTab = snapshot.GameTabs.Single();
 
             Assert.AreEqual(1.0, onlyTab.TotalDistanceDisplay, 0.000001);
@@ -163,7 +163,7 @@ namespace Affinity.Tests
                     TotalDistanceMiles = 0.621371,
                     UsedTime = 60.0
                 }
-            }, displayInMiles: false, assettoCorsaTrackMap: null);
+            }, displayInMiles: false, trackDisplayContext: null);
 
             TrackDistanceSummary trackSummary = snapshot.GameTabs.Single().TrackSummaries.Single();
 
@@ -187,7 +187,7 @@ namespace Affinity.Tests
                     TotalDistanceMiles = 0.621371,
                     UsedTime = 60.0
                 }
-            }, displayInMiles: false, assettoCorsaTrackMap: null);
+            }, displayInMiles: false, trackDisplayContext: null);
 
             TrackDistanceSummary trackSummary = snapshot.GameTabs.Single().TrackSummaries.Single();
 
@@ -211,7 +211,7 @@ namespace Affinity.Tests
                     TotalDistanceMiles = 0.621371,
                     UsedTime = 60.0
                 }
-            }, displayInMiles: false, assettoCorsaTrackMap: null);
+            }, displayInMiles: false, trackDisplayContext: null);
 
             TrackDistanceSummary trackSummary = snapshot.GameTabs.Single().TrackSummaries.Single();
 
@@ -246,7 +246,7 @@ namespace Affinity.Tests
                     TotalDistanceMiles = 1.242742,
                     UsedTime = 120.0
                 }
-            }, displayInMiles: false, assettoCorsaTrackMap: null);
+            }, displayInMiles: false, trackDisplayContext: null);
 
             TrackDistanceSummary accTrackSummary = snapshot.GameTabs
                 .Single(tab => tab.GameName == "Assetto Corsa Competizione")
@@ -279,7 +279,7 @@ namespace Affinity.Tests
                 ["ks_brands_hatch-indy"] = "Brands Hatch - Indy"
             };
 
-            AffinitySummarySnapshot snapshot = AffinitySummaryBuilder.BuildSnapshot(new[] { row }, false, map);
+            AffinitySummarySnapshot snapshot = AffinitySummaryBuilder.BuildSnapshot(new[] { row }, false, new AffinityTrackDisplayContext(map));
             TrackDistanceSummary track = snapshot.GameTabs.Single().TrackSummaries.Single();
 
             Assert.AreEqual("ks_brands_hatch-indy", track.TrackName);
@@ -307,7 +307,7 @@ namespace Affinity.Tests
             AffinitySummarySnapshot snapshot = AffinitySummaryBuilder.BuildSnapshot(
                 new[] { row },
                 displayInMiles: false,
-                assettoCorsaTrackMap: null,
+                trackDisplayContext: null,
                 gameProfiles: registry);
             GameDistanceTab tab = snapshot.GameTabs.Single();
             TrackDistanceSummary track = snapshot.FeaturedTrackSummary;
@@ -380,7 +380,7 @@ namespace Affinity.Tests
                     }
                 }),
                 displayInMiles: false,
-                assettoCorsaTrackMap: null,
+                trackDisplayContext: null,
                 tryResolveGameLogoPath: gameName => logoPaths.TryGetValue(gameName, out string path) ? path : null);
 
             GameDistanceTab assettoTab = snapshot.GameTabs.Single(tab => tab.GameName == "Assetto Corsa");
@@ -398,11 +398,11 @@ namespace Affinity.Tests
             {
             }
 
-            public override string GetTrackDisplayName(
+            public override TrackDisplay ResolveTrackDisplay(
                 string rawTrackNameWithConfig,
                 AffinityTrackDisplayContext context)
             {
-                return "Profile Track";
+                return new TrackDisplay("Profile Track");
             }
 
             public override CircuitDisplayParts GetCircuitDisplayParts(string trackDisplayName)

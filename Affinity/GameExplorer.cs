@@ -100,7 +100,7 @@ namespace Affinity
             if (total > 0)
                 view.SharePercent = Math.Min(100, 100 * selectedTotal / total);
 
-            var pairs = period.Where(r => (browseCars ? r.CarModel : r.TrackNameWithConfig) == selected.Key);
+            var pairs = period.Where(r => (browseCars ? r.CarModel : r.TrackSummaryKey) == selected.Key);
             if (browseCars)
             {
                 var tracks = AffinitySummaryBuilder.BuildTrackSummaries(pairs, tab.DisplayInMiles, tab.GameProfiles);
@@ -144,7 +144,7 @@ namespace Affinity
             return tracks.Select((track, index) => new GameExplorerRow
             {
                 Rank = index + 1,
-                Key = track.TrackName,
+                Key = track.TrackSummaryKey,
                 Name = track.CircuitNameDisplay,
                 Layout = track.CircuitLayoutDisplay == track.CircuitNameDisplay
                     ? string.Empty : track.CircuitLayoutDisplay ?? string.Empty,

@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace Affinity
 {
@@ -9,22 +11,17 @@ namespace Affinity
         {
         }
 
-        public override string GetTrackDisplayName(
+        public override TrackDisplay ResolveTrackDisplay(
             string rawTrackNameWithConfig,
             AffinityTrackDisplayContext context)
         {
-            if (string.IsNullOrWhiteSpace(rawTrackNameWithConfig))
-            {
-                return rawTrackNameWithConfig;
-            }
-
-            if (context?.AssettoCorsaTrackMap != null &&
+            if (!string.IsNullOrWhiteSpace(rawTrackNameWithConfig) && context?.AssettoCorsaTrackMap != null &&
                 context.AssettoCorsaTrackMap.TryGetValue(rawTrackNameWithConfig, out string mappedName))
             {
-                return mappedName;
+                return new TrackDisplay(mappedName);
             }
 
-            return rawTrackNameWithConfig;
+            return new TrackDisplay(rawTrackNameWithConfig);
         }
 
         public override CircuitDisplayParts GetCircuitDisplayParts(string trackDisplayName)
@@ -659,6 +656,13 @@ namespace Affinity
         }
     }
 
+    internal sealed class RaceRoomLayout
+    {
+        public string Circuit { get; set; }
+        public string Layout { get; set; }
+        public string[] Aliases { get; set; }
+    }
+
     internal sealed class RaceRoomProfile : AffinityGameProfileBase
     {
         private const int ChallengeGameMode = 1;
@@ -675,6 +679,50 @@ namespace Affinity
                 "R3E",
                 "RRRE")
         {
+        }
+
+        public override TrackDisplay ResolveTrackDisplay(
+            string rawTrackNameWithConfig,
+            AffinityTrackDisplayContext context)
+        {
+            return context != null && !string.IsNullOrWhiteSpace(rawTrackNameWithConfig) &&
+                context.RaceRoomTracks.TryGetValue(rawTrackNameWithConfig, out TrackDisplay display)
+                ? display
+                : new TrackDisplay(rawTrackNameWithConfig);
+        }
+
+        internal static IReadOnlyDictionary<string, TrackDisplay> IndexLayouts(
+            IReadOnlyDictionary<string, RaceRoomLayout> layouts)
+        {
+            var index = new Dictionary<string, TrackDisplay>(StringComparer.OrdinalIgnoreCase);
+            if (layouts == null)
+                return index;
+
+            foreach (var entry in layouts)
+            {
+                RaceRoomLayout layout = entry.Value;
+                if (!int.TryParse(entry.Key, out int id) || id <= 0 ||
+                    string.IsNullOrWhiteSpace(layout?.Circuit) || string.IsNullOrWhiteSpace(layout.Layout))
+                    continue;
+
+                // Match the storage comparer so each saved bucket contributes at most once.
+                string[] keys = (layout.Aliases ?? Array.Empty<string>()).Append(entry.Key)
+                    .Where(key => !string.IsNullOrWhiteSpace(key))
+                    .Select(key => key.Trim())
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToArray();
+                var parts = new CircuitDisplayParts
+                {
+                    CircuitNameDisplay = layout.Circuit.Trim(),
+                    CircuitLayoutDisplay = layout.Layout.Trim()
+                };
+                var display = new TrackDisplay(
+                    $"{parts.CircuitNameDisplay}-{parts.CircuitLayoutDisplay}", entry.Key, keys, parts);
+                foreach (string key in keys)
+                    index[key] = display;
+            }
+
+            return index;
         }
 
         public override bool UsesLapCounterDistanceFloor => true;

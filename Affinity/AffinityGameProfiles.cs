@@ -36,14 +36,36 @@ namespace Affinity
         public string CircuitLayoutDisplay { get; set; } = string.Empty;
     }
 
+    internal readonly struct TrackDisplay
+    {
+        public TrackDisplay(string name, string summaryKey = null, IReadOnlyList<string> aliases = null,
+            CircuitDisplayParts circuit = null)
+        {
+            Name = name;
+            SummaryKey = summaryKey;
+            Aliases = aliases;
+            Circuit = circuit;
+        }
+
+        public string Name { get; }
+        public string SummaryKey { get; }
+        public IReadOnlyList<string> Aliases { get; }
+        public CircuitDisplayParts Circuit { get; }
+    }
+
     internal sealed class AffinityTrackDisplayContext
     {
-        public AffinityTrackDisplayContext(IReadOnlyDictionary<string, string> assettoCorsaTrackMap)
+        public AffinityTrackDisplayContext(
+            IReadOnlyDictionary<string, string> assettoCorsaTrackMap,
+            IReadOnlyDictionary<string, RaceRoomLayout> raceRoomTrackMap = null)
         {
             AssettoCorsaTrackMap = assettoCorsaTrackMap;
+            RaceRoomTracks = RaceRoomProfile.IndexLayouts(raceRoomTrackMap);
         }
 
         public IReadOnlyDictionary<string, string> AssettoCorsaTrackMap { get; }
+
+        public IReadOnlyDictionary<string, TrackDisplay> RaceRoomTracks { get; }
     }
 
     internal sealed class AffinityGameRuntimeState
@@ -138,7 +160,7 @@ namespace Affinity
 
         TelemetryDisposition EvaluateTelemetry(AffinityTelemetryContext context);
 
-        string GetTrackDisplayName(string rawTrackNameWithConfig, AffinityTrackDisplayContext context);
+        TrackDisplay ResolveTrackDisplay(string rawTrackNameWithConfig, AffinityTrackDisplayContext context);
 
         CircuitDisplayParts GetCircuitDisplayParts(string trackDisplayName);
 
@@ -219,6 +241,15 @@ namespace Affinity
 
         double UpdateOdometerMeters(AffinityOdometerState state, double? km,
             double forwardMeters, double speedKmh, double elapsedSeconds, bool paused, out AffinityOdometerDecision? decision);
+    }
+
+    internal static class TrackDisplayExtensions
+    {
+        public static string GetTrackDisplayName(this IAffinityGameProfile profile, string rawTrackNameWithConfig,
+            AffinityTrackDisplayContext context)
+        {
+            return profile.ResolveTrackDisplay(rawTrackNameWithConfig, context).Name;
+        }
     }
 
     internal static class AffinityGameName
@@ -341,11 +372,11 @@ namespace Affinity
                 : TelemetryDisposition.Active;
         }
 
-        public virtual string GetTrackDisplayName(
+        public virtual TrackDisplay ResolveTrackDisplay(
             string rawTrackNameWithConfig,
             AffinityTrackDisplayContext context)
         {
-            return rawTrackNameWithConfig;
+            return new TrackDisplay(rawTrackNameWithConfig);
         }
 
         public virtual CircuitDisplayParts GetCircuitDisplayParts(string trackDisplayName)

@@ -87,7 +87,7 @@ namespace Affinity.Tests
                     1.0,
                     60.0,
                     new DateTime(2026, 6, 20, 0, 0, 0, DateTimeKind.Utc))
-            }, displayInMiles: false, assettoCorsaTrackMap: null).GameTabs.Single();
+            }, displayInMiles: false, trackDisplayContext: null).GameTabs.Single();
 
             tab.TrackSearchText = "Circuito 15";
 
@@ -160,7 +160,7 @@ namespace Affinity.Tests
             var rows = new[] { Row("Assetto Corsa", "A", "one", 2, 60, default),
                                Row("Assetto Corsa", "B", "two", 1, 60, default) };
             var map = new Dictionary<string, string> { ["one"] = "Monza", ["two"] = "Monza" };
-            var tab = AffinitySummaryBuilder.BuildSnapshot(rows, false, map).GameTabs.Single();
+            var tab = AffinitySummaryBuilder.BuildSnapshot(rows, false, new AffinityTrackDisplayContext(map)).GameTabs.Single();
             Assert.AreEqual(1, tab.TrackSummaries.Select(t => t.TrackDisplayName).Distinct().Count());
             Assert.AreEqual("A", GameExplorerBuilder.Build(tab, false, "one", DateTime.Today).Related.Single().Key);
             Assert.AreEqual("B", GameExplorerBuilder.Build(tab, false, "two", DateTime.Today).Related.Single().Key);
@@ -277,7 +277,7 @@ namespace Affinity.Tests
                 Row("Assetto Corsa", "Ferrari 488 GT3", "monza_gp", 2.0, 240.0, new DateTime(2026, 6, 18, 0, 0, 0, DateTimeKind.Utc)),
                 Row("Assetto Corsa", "Porsche 911 GT3 R", "nurburgring", 1.0, 900.0, new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc)),
                 Row("Assetto Corsa", "Lotus 49", "ks_silverstone", 3.0, 300.0, new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc))
-            }, displayInMiles: false, trackMap).GameTabs.Single();
+            }, displayInMiles: false, new AffinityTrackDisplayContext(trackMap)).GameTabs.Single();
         }
 
         private static DistanceSummary Row(

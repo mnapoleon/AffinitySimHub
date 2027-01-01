@@ -132,10 +132,8 @@ namespace Affinity
         private string _databasePath = string.Empty;
         private string _legacyDatabasePath = string.Empty;
         private string _debugLogPath = string.Empty;
-        private string _acTrackMapPath = string.Empty;
         private AffinityDatabase _database = new AffinityDatabase();
         private AffinitySqliteRepository _sqliteRepository;
-        private Dictionary<string, string> _assettoCorsaTrackMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private AffinityTrackDisplayContext _trackDisplayContext = new AffinityTrackDisplayContext(null);
         private string _currentGameName = "No active game";
         private string _currentCarModel = "Unknown car";
@@ -146,6 +144,8 @@ namespace Affinity
         private double _currentContextDistanceKm;
         private double _carDistanceOnOtherTracksKm;
         private double _trackDistanceInOtherCarsKm;
+        private double _aliasDistanceMeters;
+        private double _aliasUsedTime;
         private double _sessionDistanceKm;
         private double _totalDistanceKm;
         private double _currentContextUsedTime;
@@ -615,12 +615,10 @@ namespace Affinity
         {
             PluginManager = pluginManager;
             InitializeStoragePaths(pluginManager);
-            _acTrackMapPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ac_track_id_map.json");
             Settings = LoadSettings();
             NotifyThemeChanged();
             EnsureDefaultGameDebugLoggingSettings();
-            _assettoCorsaTrackMap = LoadAssettoCorsaTrackMap();
-            _trackDisplayContext = new AffinityTrackDisplayContext(_assettoCorsaTrackMap);
+            _trackDisplayContext = LoadTrackMaps(AppDomain.CurrentDomain.BaseDirectory, Path.GetDirectoryName(_databasePath));
             EnsureSqliteNativeLibraryReady();
             InitializeDatabase();
             _database = LoadRuntimeDatabase();
@@ -747,6 +745,7 @@ namespace Affinity
                 pluginManager.SetPropertyValue("Affinity.DebugLogPath", GetType(), GetDebugLogPathForSettingsKey(profile.SettingsKey));
 
                 string contextKey = BuildContextKey(gameName, carModel, trackNameWithConfig);
+                TrackDisplay trackDisplay = profile.ResolveTrackDisplay(trackNameWithConfig, _trackDisplayContext);
                 Guid sessionId = data.SessionId;
                 double absoluteSessionMeters = -1.0;
                 int completedLaps = Math.Max(0, data.NewData.CompletedLaps);
@@ -892,9 +891,8 @@ namespace Affinity
                     _activeSessionUsedTimeSeconds = 0.0;
                     SessionDistanceKm = 0.0;
                     TrackBucket activeBucket = GetOrCreateTrackBucket(gameName, carModel, trackName, trackNameWithConfig);
-                    CacheOtherComboDistances(activeBucket);
-                    CurrentContextDistanceKm = activeBucket.TotalDistanceMeters / MetersPerKilometer;
-                    CurrentContextUsedTime = activeBucket.UsedTime;
+                    CacheOtherComboDistances(activeBucket, trackDisplay.Aliases);
+                    UpdateCurrentContextTotals(activeBucket);
                     DataStatus = "Tracking session distance and time";
                     IsTelemetryActive = true;
 
@@ -1159,12 +1157,8 @@ namespace Affinity
 
                     if (bucketUpdated)
                     {
-                        CurrentContextDistanceKm = bucket.TotalDistanceMeters / MetersPerKilometer;
-                        CurrentContextUsedTime = bucket.UsedTime;
-                        string currentTrackDisplayName = profile.GetTrackDisplayName(
-                            CurrentTrackNameWithConfig,
-                            _trackDisplayContext);
-                        DataStatus = $"Recorded {CurrentContextDistanceKm:F2} km for {CurrentGameName} / {CurrentCarModel} / {currentTrackDisplayName}";
+                        UpdateCurrentContextTotals(bucket);
+                        DataStatus = $"Recorded {CurrentContextDistanceKm:F2} km for {CurrentGameName} / {CurrentCarModel} / {trackDisplay.Name}";
                         IsTelemetryActive = true;
 
                         RefreshLiveSummariesIfNeeded(force: false);
@@ -1186,13 +1180,12 @@ namespace Affinity
                 CurrentTrackName = trackName;
                 CurrentTrackNameWithConfig = trackNameWithConfig;
                 TrackBucket currentBucket = GetOrCreateTrackBucket(gameName, carModel, trackName, trackNameWithConfig);
-                CurrentContextDistanceKm = currentBucket.TotalDistanceMeters / MetersPerKilometer;
-                CurrentContextUsedTime = currentBucket.UsedTime;
+                UpdateCurrentContextTotals(currentBucket);
                 IsTelemetryActive = true;
                 PublishProperties(
                     pluginManager,
                     gameName,
-                    profile.GetTrackDisplayName(trackNameWithConfig, _trackDisplayContext),
+                    trackDisplay.Name,
                     carModel,
                     CurrentContextDistanceKm,
                     SessionDistanceKm);
@@ -1497,7 +1490,7 @@ namespace Affinity
             AffinitySummarySnapshot snapshot = AffinitySummaryBuilder.BuildSnapshot(
                 database: _database,
                 displayInMiles: Settings.DisplayInMiles,
-                assettoCorsaTrackMap: _assettoCorsaTrackMap,
+                trackDisplayContext: _trackDisplayContext,
                 tryResolveGameLogoPath: TryResolveGameLogoPath,
                 tryResolveGameLogo: TryLoadGameLogo,
                 gameProfiles: _gameProfiles);
@@ -1558,7 +1551,7 @@ namespace Affinity
             var rows = _sqliteRepository?.GetGameDistanceSummaries(startUtc, endUtc) ?? new List<DistanceSummary>();
             var periods = AffinitySummaryBuilder.BuildSnapshot(
                 rows.Where(r => includeOverview || games.ContainsKey(r.GameName)),
-                Settings.DisplayInMiles, _assettoCorsaTrackMap, gameProfiles: _gameProfiles)
+                Settings.DisplayInMiles, _trackDisplayContext, gameProfiles: _gameProfiles)
                 .GameTabs.ToDictionary(t => t.GameName, StringComparer.OrdinalIgnoreCase);
             if (includeOverview)
                 _overviewTab.SetGames(periodKey, periods.Values);
@@ -1700,24 +1693,30 @@ namespace Affinity
             }
         }
 
-        private Dictionary<string, string> LoadAssettoCorsaTrackMap()
+        internal static AffinityTrackDisplayContext LoadTrackMaps(string simHubDirectory, string affinityStorageRoot = null)
+        {
+            affinityStorageRoot ??= Path.Combine(simHubDirectory, "PluginsData", "Affinity");
+            return new AffinityTrackDisplayContext(
+                LoadTrackMap<string>(Path.Combine(simHubDirectory, "ac_track_id_map.json")),
+                LoadTrackMap<RaceRoomLayout>(Path.Combine(affinityStorageRoot, "rrre_track_id_map.json")));
+        }
+
+        private static Dictionary<string, T> LoadTrackMap<T>(string path)
         {
             try
             {
-                if (!File.Exists(_acTrackMapPath))
+                if (File.Exists(path))
                 {
-                    return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                    string json = File.ReadAllText(path, Encoding.UTF8);
+                    return JsonConvert.DeserializeObject<Dictionary<string, T>>(json);
                 }
-
-                string json = File.ReadAllText(_acTrackMapPath, Encoding.UTF8);
-                Dictionary<string, string> map = JsonConvert.DeserializeObject<Dictionary<string, string>>(json);
-                return map ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             }
             catch (Exception ex)
             {
-                SimHub.Logging.Current.Warn($"Affinity - Failed to load AC track map: {ex.Message}");
-                return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                SimHub.Logging.Current.Warn($"Affinity - Failed to load {Path.GetFileName(path)}: {ex.Message}");
             }
+
+            return null;
         }
 
         private void InitializeDatabase()
@@ -1820,27 +1819,45 @@ namespace Affinity
             return trackBucket;
         }
 
-        private void CacheOtherComboDistances(TrackBucket active)
+        private void UpdateCurrentContextTotals(TrackBucket active)
+        {
+            CurrentContextDistanceKm = (active.TotalDistanceMeters + _aliasDistanceMeters) / MetersPerKilometer;
+            CurrentContextUsedTime = active.UsedTime + _aliasUsedTime;
+        }
+
+        private void CacheOtherComboDistances(TrackBucket active, IReadOnlyList<string> aliases = null)
         {
             // Only the active combo changes while driving. Add it back when publishing each sample.
             GameBucket game = _database.Games[active.GameName];
             CarBucket car = game.Cars[active.CarModel];
+            _aliasDistanceMeters = 0;
+            _aliasUsedTime = 0;
             double otherTracksMeters = 0;
             foreach (TrackBucket track in car.Tracks.Values)
             {
-                if (!ReferenceEquals(track, active))
+                if (ReferenceEquals(track, active))
+                    continue;
+                if (aliases != null && aliases.Contains(track.TrackNameWithConfig, StringComparer.OrdinalIgnoreCase))
+                {
+                    _aliasDistanceMeters += track.TotalDistanceMeters;
+                    _aliasUsedTime += track.UsedTime;
+                }
+                else
                 {
                     otherTracksMeters += track.TotalDistanceMeters;
                 }
             }
 
             double otherCarsMeters = 0;
+            var layoutKeys = aliases ?? new[] { active.TrackNameWithConfig };
             foreach (CarBucket otherCar in game.Cars.Values)
             {
-                if (!ReferenceEquals(otherCar, car) &&
-                    otherCar.Tracks.TryGetValue(active.TrackNameWithConfig, out TrackBucket track))
+                if (ReferenceEquals(otherCar, car))
+                    continue;
+                foreach (string key in layoutKeys)
                 {
-                    otherCarsMeters += track.TotalDistanceMeters;
+                    if (otherCar.Tracks.TryGetValue(key, out TrackBucket track))
+                        otherCarsMeters += track.TotalDistanceMeters;
                 }
             }
 
@@ -1882,8 +1899,7 @@ namespace Affinity
             CurrentTrackNameWithConfig = trackNameWithConfig;
             _activeContextKey = BuildContextKey(rawGameName, carModel, trackNameWithConfig);
             CacheOtherComboDistances(promotedBucket);
-            CurrentContextDistanceKm = promotedBucket.TotalDistanceMeters / MetersPerKilometer;
-            CurrentContextUsedTime = promotedBucket.UsedTime;
+            UpdateCurrentContextTotals(promotedBucket);
             return true;
         }
 
@@ -2807,7 +2823,7 @@ namespace Affinity
             bucket.UsedTime += elapsedSeconds;
             bucket.LastUpdatedUtc = now;
             _pendingUsedTimeSecondsSinceSave += elapsedSeconds;
-            CurrentContextUsedTime = bucket.UsedTime;
+            CurrentContextUsedTime = bucket.UsedTime + _aliasUsedTime;
         }
 
         private void RefreshLiveSummariesIfNeeded(bool force)
@@ -2902,8 +2918,10 @@ namespace Affinity
                 string rawDisplayName = string.IsNullOrWhiteSpace(session.TrackDisplayName)
                     ? session.TrackIdentity
                     : session.TrackDisplayName;
-                session.TrackDisplayName = _gameProfiles.Resolve(session.GameName)
-                    .GetTrackDisplayName(rawDisplayName, _trackDisplayContext);
+                var display = _gameProfiles.Resolve(session.GameName)
+                    .ResolveTrackDisplay(rawDisplayName, _trackDisplayContext);
+                session.TrackDisplayName = display.Name;
+                session.TrackIdentity = display.SummaryKey ?? session.TrackIdentity;
             }
             List<AffinitySessionRecord> currentSessions = sessions
                 .Where(session => session.StartedUtc >= currentStartUtc && session.StartedUtc < currentEndUtc).ToList();

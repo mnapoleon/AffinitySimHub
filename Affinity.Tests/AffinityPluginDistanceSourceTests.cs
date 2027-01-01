@@ -1332,6 +1332,52 @@ namespace Affinity.Tests
         }
 
         [TestMethod]
+        public void DataUpdate_RaceRoomDashboardIncludesOldNamesOnceAndKeepsRawBuckets()
+        {
+            var plugin = new AffinityPlugin();
+            SetPrivateField(plugin, "_trackDisplayContext", AffinityPlugin.LoadTrackMaps(AppDomain.CurrentDomain.BaseDirectory));
+            var manager = CreatePluginManager(plugin);
+            void Drive(string car, string track)
+            {
+                var session = Guid.NewGuid();
+                foreach (double position in new[] { 170.30, 220.30 })
+                {
+                    var status = CreateRaceRoomStatus(0, position, false);
+                    SetProperty(status, "CarModel", car);
+                    SetProperty(status, "TrackName", track);
+                    GameData data = CreateRaceRoomGameData(status, session);
+                    plugin.DataUpdate(manager, ref data);
+                }
+            }
+
+            Drive("BMW", "Mid Ohio-Full");
+            Drive("BMW", "Mid Ohio-Short");
+            Drive("Audi", "Mid Ohio-Full");
+            Drive("BMW", "Mid-Ohio Sports Car Course-Full");
+            AssertDashboardDistances(manager, 0.10, 0.15, 0.15);
+            Assert.AreEqual(0.05, plugin.SessionDistanceKm, 0.000001);
+            var tracks = GetPrivateField<AffinityDatabase>(plugin, "_database").Games["RRRE"].Cars["BMW"].Tracks;
+            Assert.AreEqual(50d, tracks["Mid Ohio-Full"].TotalDistanceMeters, 0.000001);
+            Assert.AreEqual(50d, tracks["Mid-Ohio Sports Car Course-Full"].TotalDistanceMeters, 0.000001);
+        }
+
+        [TestMethod]
+        public void DataUpdate_RaceRoomPublishesMappedTrackWithRawContextKey()
+        {
+            var plugin = new AffinityPlugin();
+            SetPrivateField(plugin, "_trackDisplayContext", AffinityPlugin.LoadTrackMaps(AppDomain.CurrentDomain.BaseDirectory));
+            PluginManager manager = CreatePluginManager(plugin);
+            var status = CreateRaceRoomStatus(0, 170.30, false);
+            SetProperty(status, "TrackName", "Stowe Circuit-Short");
+            GameData data = CreateRaceRoomGameData(status, Guid.NewGuid());
+
+            plugin.DataUpdate(manager, ref data);
+
+            Assert.AreEqual("Stowe Circuit-Short", plugin.CurrentTrackNameWithConfig);
+            Assert.AreEqual("Silverstone Circuit - Stowe Circuit-Short", manager.GetPropertyValue("AffinityPlugin.Affinity.TrackName"));
+        }
+
+        [TestMethod]
         public void DataUpdate_RaceRoomGarageReturnsPersistDrivenSegmentsWithoutCarriedLapDistance()
         {
             string tempDirectory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
@@ -2313,13 +2359,13 @@ namespace Affinity.Tests
                 return TelemetryDisposition.Active;
             }
 
-            public string GetTrackDisplayName(
+            public TrackDisplay ResolveTrackDisplay(
                 string rawTrackNameWithConfig,
                 AffinityTrackDisplayContext context)
             {
                 TrackDisplayCalls++;
                 LastRawTrackName = rawTrackNameWithConfig;
-                return $"Profile display: {rawTrackNameWithConfig}";
+                return new TrackDisplay($"Profile display: {rawTrackNameWithConfig}");
             }
 
             public CircuitDisplayParts GetCircuitDisplayParts(string trackDisplayName)

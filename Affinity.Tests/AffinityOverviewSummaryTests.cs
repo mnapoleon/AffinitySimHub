@@ -191,6 +191,29 @@ namespace Affinity.Tests
         }
 
         [TestMethod]
+        public void BuildPatternSnapshot_CombinesRaceRoomLayoutNamesWithoutRewritingSessions()
+        {
+            WithRepository((plugin, repository) =>
+            {
+                typeof(AffinityPlugin).GetField("_trackDisplayContext", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .SetValue(plugin, AffinityPlugin.LoadTrackMaps(AppDomain.CurrentDomain.BaseDirectory));
+                for (int day = 2; day <= 6; day++)
+                {
+                    var start = new DateTime(2026, 6, day + 10, 12, 0, 0, DateTimeKind.Utc);
+                    string key = day < 4 ? "Monza Circuit-Junior" : "Autodromo di Monza-Junior";
+                    repository.UpsertSession("monza-" + day, "RRRE", "BMW", "Monza", key, start,
+                        start.AddMinutes(10), 1000, 600);
+                }
+
+                var snapshot = BuildPatternSnapshot(plugin, new DateTime(2026, 7, 2, 12, 0, 0, DateTimeKind.Local));
+                Assert.AreEqual(1, snapshot.TrackShares.Count);
+                Assert.AreEqual(5d, snapshot.TrackShares.Single().DistanceDisplay);
+                Assert.AreEqual(5, snapshot.Comparison.CurrentSessionCount);
+                Assert.AreEqual(2, repository.GetGameDistanceSummaries().Count);
+            });
+        }
+
+        [TestMethod]
         public void BuildPatternSnapshot_AppliesGameProfileTrackDisplayNames()
         {
             WithRepository((plugin, repository) =>
@@ -199,8 +222,6 @@ namespace Affinity.Tests
                 {
                     ["ks_brands_hatch-indy"] = "Brands Hatch - Indy"
                 };
-                typeof(AffinityPlugin).GetField("_assettoCorsaTrackMap", BindingFlags.Instance | BindingFlags.NonPublic)
-                    .SetValue(plugin, map);
                 typeof(AffinityPlugin).GetField("_trackDisplayContext", BindingFlags.Instance | BindingFlags.NonPublic)
                     .SetValue(plugin, new AffinityTrackDisplayContext(map));
                 for (int day = 2; day <= 6; day++)

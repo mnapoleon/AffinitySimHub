@@ -366,7 +366,7 @@ namespace Affinity.Tests
                 ["monza_gp"] = "Monza GP"
             };
 
-            return AffinitySummaryBuilder.BuildSnapshot(rows, displayInMiles: false, trackMap);
+            return AffinitySummaryBuilder.BuildSnapshot(rows, displayInMiles: false, new AffinityTrackDisplayContext(trackMap));
         }
     }
 }

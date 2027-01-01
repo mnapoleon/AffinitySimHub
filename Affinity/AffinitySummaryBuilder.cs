@@ -30,16 +30,16 @@ namespace Affinity
         public static AffinitySummarySnapshot BuildSnapshot(
             AffinityDatabase database,
             bool displayInMiles,
-            IReadOnlyDictionary<string, string> assettoCorsaTrackMap,
+            AffinityTrackDisplayContext trackDisplayContext,
             AffinityGameProfileRegistry gameProfiles = null)
         {
-            return BuildSnapshot(database, displayInMiles, assettoCorsaTrackMap, null, null, gameProfiles);
+            return BuildSnapshot(database, displayInMiles, trackDisplayContext, null, null, gameProfiles);
         }
 
         public static AffinitySummarySnapshot BuildSnapshot(
             AffinityDatabase database,
             bool displayInMiles,
-            IReadOnlyDictionary<string, string> assettoCorsaTrackMap,
+            AffinityTrackDisplayContext trackDisplayContext,
             Func<string, string> tryResolveGameLogoPath,
             Func<string, ImageSource> tryResolveGameLogo,
             AffinityGameProfileRegistry gameProfiles = null)
@@ -47,7 +47,7 @@ namespace Affinity
             return BuildSnapshot(
                 BuildDistanceSummaries(database),
                 displayInMiles,
-                assettoCorsaTrackMap,
+                trackDisplayContext,
                 tryResolveGameLogoPath,
                 tryResolveGameLogo,
                 gameProfiles);
@@ -56,13 +56,12 @@ namespace Affinity
         public static AffinitySummarySnapshot BuildSnapshot(
             IEnumerable<DistanceSummary> distanceSummaries,
             bool displayInMiles,
-            IReadOnlyDictionary<string, string> assettoCorsaTrackMap,
+            AffinityTrackDisplayContext trackDisplayContext,
             Func<string, string> tryResolveGameLogoPath = null,
             Func<string, ImageSource> tryResolveGameLogo = null,
             AffinityGameProfileRegistry gameProfiles = null)
         {
             gameProfiles = gameProfiles ?? DefaultGameProfiles;
-            AffinityTrackDisplayContext trackDisplayContext = new AffinityTrackDisplayContext(assettoCorsaTrackMap);
             List<DistanceSummary> summaries = (distanceSummaries ?? Enumerable.Empty<DistanceSummary>())
                 .Select(summary =>
                 {
@@ -70,6 +69,7 @@ namespace Affinity
                     string rawDisplay = string.IsNullOrWhiteSpace(summary.TrackDisplayName)
                         ? summary.TrackNameWithConfig
                         : summary.TrackDisplayName;
+                    var display = profile.ResolveTrackDisplay(rawDisplay, trackDisplayContext);
                     return new DistanceSummary
                     {
                         GameName = summary.GameName,
@@ -77,7 +77,8 @@ namespace Affinity
                         CarDisplayName = summary.CarDisplayName,
                         TrackName = summary.TrackName,
                         TrackNameWithConfig = summary.TrackNameWithConfig,
-                        TrackDisplayName = profile.GetTrackDisplayName(rawDisplay, trackDisplayContext),
+                        TrackDisplayName = display.Name,
+                        Display = display,
                         TotalDistanceKm = summary.TotalDistanceKm,
                         TotalDistanceMiles = summary.TotalDistanceMiles,
                         UsedTime = summary.UsedTime,
@@ -130,18 +131,7 @@ namespace Affinity
                 .ThenBy(tab => tab.GameName)
                 .FirstOrDefault();
 
-            TrackDistanceSummary featuredTrackSummary = summaries
-                .GroupBy(summary => new { summary.GameName, summary.TrackNameWithConfig })
-                .Select(trackGroup => BuildTrackDistanceSummary(
-                    trackGroup.Key.GameName,
-                    trackGroup.Key.TrackNameWithConfig,
-                    trackGroup.First().TrackDisplayName,
-                    trackGroup.Sum(summary => summary.TotalDistanceKm),
-                    trackGroup.Sum(summary => summary.TotalDistanceMiles),
-                    trackGroup.Sum(summary => summary.UsedTime),
-                    trackGroup.Max(summary => summary.LastUpdatedUtc),
-                    displayInMiles,
-                    gameProfiles.Resolve(trackGroup.Key.GameName)))
+            TrackDistanceSummary featuredTrackSummary = tabs.SelectMany(tab => tab.TrackSummaries)
                 .OrderByDescending(summary => summary.DistanceKm)
                 .ThenByDescending(summary => summary.UsedTime)
                 .ThenBy(summary => summary.GameName)
@@ -234,11 +224,9 @@ namespace Affinity
         {
             gameProfiles = gameProfiles ?? DefaultGameProfiles;
             return (summaries ?? Enumerable.Empty<DistanceSummary>())
-                .GroupBy(summary => summary.TrackNameWithConfig)
+                .GroupBy(summary => summary.TrackSummaryKey)
                 .Select(trackGroup => BuildTrackDistanceSummary(
-                    trackGroup.First().GameName,
-                    trackGroup.Key,
-                    trackGroup.First().TrackDisplayName,
+                    trackGroup.First(),
                     trackGroup.Sum(summary => summary.TotalDistanceKm),
                     trackGroup.Sum(summary => summary.TotalDistanceMiles),
                     trackGroup.Sum(summary => summary.UsedTime),
@@ -276,9 +264,7 @@ namespace Affinity
         }
 
         private static TrackDistanceSummary BuildTrackDistanceSummary(
-            string gameName,
-            string trackName,
-            string trackDisplayName,
+            DistanceSummary row,
             double distanceKm,
             double distanceMiles,
             double usedTime,
@@ -286,13 +272,14 @@ namespace Affinity
             bool displayInMiles,
             IAffinityGameProfile profile)
         {
-            CircuitDisplayParts circuitDisplay = profile.GetCircuitDisplayParts(trackDisplayName);
+            CircuitDisplayParts circuitDisplay = row.Display.Circuit ?? profile.GetCircuitDisplayParts(row.TrackDisplayName);
 
             return new TrackDistanceSummary
             {
-                GameName = gameName,
-                TrackName = trackName,
-                TrackDisplayName = trackDisplayName,
+                GameName = row.GameName,
+                Display = row.Display,
+                TrackName = row.TrackNameWithConfig,
+                TrackDisplayName = row.TrackDisplayName,
                 CircuitNameDisplay = circuitDisplay.CircuitNameDisplay,
                 CircuitLayoutDisplay = circuitDisplay.CircuitLayoutDisplay,
                 DistanceKm = distanceKm,

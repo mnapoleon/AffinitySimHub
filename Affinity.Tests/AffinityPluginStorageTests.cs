@@ -37,6 +37,22 @@ namespace Affinity.Tests
         }
 
         [TestMethod]
+        public void LoadTrackMaps_UsesResolvedAffinityStorageForRaceRoomAndInstallRootForAssettoCorsa()
+        {
+            string common = Path.Combine(_tempDirectory, "CustomData", "Common");
+            string storage = AffinityPlugin.GetAffinityStorageRoot(common);
+            Directory.CreateDirectory(storage);
+            File.WriteAllText(Path.Combine(storage, "rrre_track_id_map.json"),
+                @"{""1674"":{""circuit"":""Mid-Ohio"",""layout"":""Full"",""aliases"":[""Mid Ohio-Full""]}}");
+            File.WriteAllText(Path.Combine(_tempDirectory, "ac_track_id_map.json"), @"{""monza"":""Monza GP""}");
+
+            var context = AffinityPlugin.LoadTrackMaps(_tempDirectory, storage);
+
+            Assert.AreEqual("Mid-Ohio-Full", new RaceRoomProfile().GetTrackDisplayName("Mid Ohio-Full", context));
+            Assert.AreEqual("Monza GP", new AssettoCorsaProfile().GetTrackDisplayName("monza", context));
+        }
+
+        [TestMethod]
         public void MigrateFileIfNeeded_MovesLegacyCommonRootFileWhenTargetMissing()
         {
             string targetPath = Path.Combine(_tempDirectory, "PluginsData", "Affinity", "Affinity.distance.db");

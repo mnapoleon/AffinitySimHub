@@ -166,7 +166,7 @@ jobs:
             ""
             "## Installation"
             "1. Verify the published SHA-256 checksum before extracting the ZIP."
-            "2. Close SimHub. Back up any edits to the bundled Affinity Distance or Affinity Distance Slim templates before upgrading."
+            "2. Close SimHub. Back up any edits to the bundled overlay templates or PluginsData/Affinity/rrre_track_id_map.json before upgrading."
             "3. Extract the ZIP contents directly into your SimHub installation folder, preserving the folder structure."
             "4. Start SimHub and enable Affinity if prompted. To display distances, add Affinity Distance or Affinity Distance Slim to a layout in Dash Studio > Overlays."
             ""
